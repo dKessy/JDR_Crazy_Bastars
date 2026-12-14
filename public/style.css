@@ -151,3 +151,13 @@ fieldset { border: 1px solid var(--bord); border-radius: var(--rayon); padding: 
   border: 1px solid var(--bord); background: #fffaf0; padding: .4rem;
 }
 #ma-fiche ul { padding-left: 1.2rem; margin: .2rem 0; }
+
+/* ---------- Notes du MJ ---------- */
+.rencontres { display: grid; gap: .5rem; }
+.rencontre { border: 1px solid var(--bord); border-radius: 6px; padding: .4rem .6rem; background: rgba(255,255,255,.35); }
+.rencontre p { margin: .2rem 0; }
+.rencontre .actif { font-weight: 600; }
+.inactif { opacity: .5; }
+.adaptation { margin-top: 1rem; }
+.adaptation summary { cursor: pointer; font-family: 'Cinzel', serif; }
+.accroche { font-style: italic; border-left: 3px solid var(--rouge); padding-left: .5rem; }
