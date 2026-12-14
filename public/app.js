@@ -1,0 +1,273 @@
+// Client de la table de JDR.
+const socket = io({ autoConnect: false });
+const $ = (id) => document.getElementById(id);
+
+let CAMPAGNE = null;
+let CLASSES = {};
+let moi = null;     // { joueurId, code, nom, role }
+let etat = null;    // état public de la partie
+
+const CLE_SESSION = 'jdr-crazy-bastars-session';
+const lireSession = () => { try { return JSON.parse(localStorage.getItem(CLE_SESSION)); } catch { return null; } };
+const ecrireSession = (s) => { try { localStorage.setItem(CLE_SESSION, JSON.stringify(s)); } catch { /* stockage indisponible */ } };
+
+function el(tag, attrs = {}, ...enfants) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') n.className = v;
+    else if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
+    else if (v !== undefined && v !== null && v !== false) n.setAttribute(k, v === true ? '' : v);
+  }
+  for (const e of enfants.flat()) if (e !== null && e !== undefined) n.append(e);
+  return n;
+}
+
+const modificateur = (valeur) => Math.floor((valeur - 10) / 2);
+const signe = (m) => (m >= 0 ? `+${m}` : `${m}`);
+
+// ---------- Chargement initial ----------
+async function init() {
+  const r = await fetch('/api/campagne');
+  ({ campagne: CAMPAGNE, classes: CLASSES } = await r.json());
+  $('titre-campagne').textContent = CAMPAGNE.titre;
+  $('pitch-campagne').textContent = CAMPAGNE.pitch;
+  afficherClasses([]);
+
+  document.querySelectorAll('input[name=role]').forEach((r) =>
+    r.addEventListener('change', () => $('choix-classe').classList.toggle('cache', r.value === 'mj' && r.checked)));
+  $('champ-code').addEventListener('change', verifierClassesPrises);
+
+  const session = lireSession();
+  if (session) {
+    $('champ-nom').value = session.nom || '';
+    $('champ-code').value = session.code || '';
+    verifierClassesPrises();
+  }
+}
+
+function afficherClasses(prises) {
+  const grille = $('grille-classes');
+  grille.replaceChildren();
+  for (const [cle, c] of Object.entries(CLASSES)) {
+    const prise = prises.includes(cle);
+    grille.append(el('label', { class: `classe-carte${prise ? ' prise' : ''}` },
+      el('input', { type: 'radio', name: 'classe', value: cle, disabled: prise }),
+      el('strong', {}, `${c.icone} ${c.nom}`, prise ? ' (prise)' : ''),
+      el('p', {}, c.description),
+      el('p', {}, `PV ${c.pv} · ${Object.entries(c.stats).map(([s, v]) => `${s} ${v}`).join(' · ')}`)
+    ));
+  }
+}
+
+async function verifierClassesPrises() {
+  const code = $('champ-code').value.trim().toUpperCase();
+  if (!code) return afficherClasses([]);
+  try {
+    const r = await fetch(`/api/partie/${encodeURIComponent(code)}`);
+    const infos = await r.json();
+    afficherClasses(infos.classesPrises || []);
+  } catch { afficherClasses([]); }
+}
+
+// ---------- Connexion ----------
+$('form-connexion').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  const role = document.querySelector('input[name=role]:checked').value;
+  const classe = document.querySelector('input[name=classe]:checked')?.value;
+  const session = lireSession();
+  const code = $('champ-code').value.trim().toUpperCase();
+  rejoindre({
+    nom: $('champ-nom').value.trim(), code, role, classe,
+    joueurId: session && session.code === code ? session.joueurId : undefined
+  });
+});
+
+function rejoindre(donnees) {
+  $('erreur-connexion').textContent = '';
+  if (!socket.connected) socket.connect();
+  socket.emit('rejoindre', donnees, (rep) => {
+    if (!rep.ok) {
+      // Ancienne session invalide : on retente comme nouveau joueur.
+      if (donnees.joueurId) return rejoindre({ ...donnees, joueurId: undefined });
+      $('erreur-connexion').textContent = rep.erreur;
+      verifierClassesPrises();
+      return;
+    }
+    const joueur = rep.etat.joueurs.find((j) => j.id === rep.joueurId);
+    moi = { joueurId: rep.joueurId, code: rep.etat.code, nom: joueur.nom, role: joueur.role, notes: rep.notes };
+    ecrireSession({ joueurId: moi.joueurId, code: moi.code, nom: moi.nom });
+    $('ecran-connexion').classList.add('cache');
+    $('ecran-table').classList.remove('cache');
+    $('journal').replaceChildren();
+    rep.etat.journal.forEach(ajouterAuJournal);
+    majEtat(rep.etat);
+  });
+}
+
+// Reconnexion automatique (coupure réseau, serveur redémarré…)
+socket.on('connect', () => {
+  if (moi) socket.emit('rejoindre', { nom: moi.nom, code: moi.code, joueurId: moi.joueurId }, (rep) => {
+    if (rep.ok) majEtat(rep.etat);
+  });
+});
+
+socket.on('etat', majEtat);
+socket.on('journal', ajouterAuJournal);
+
+// ---------- Rendu ----------
+function majEtat(nouvelEtat) {
+  etat = nouvelEtat;
+  const estMj = moi.role === 'mj';
+  $('info-partie').textContent = `Partie ${etat.code} · ${moi.nom}${estMj ? ' (MJ)' : ''}`;
+  $('nav-chapitres').classList.toggle('cache', !estMj);
+  $('zone-mj-scenes').classList.toggle('cache', !estMj);
+  $('label-secret').classList.toggle('cache', !estMj);
+  afficherChapitre();
+  afficherGroupe();
+  afficherFiche();
+}
+
+function afficherChapitre() {
+  const ch = CAMPAGNE.chapitres[etat.chapitre];
+  $('chapitre-titre').textContent = `Chapitre ${ch.numero} — ${ch.titre}`;
+  $('chapitre-intro').textContent = ch.intro;
+  $('chapitre-objectifs').replaceChildren(...ch.objectifs.map((o) => el('li', {}, o)));
+  $('chapitre-scenes').replaceChildren(...ch.scenes.map((s) => el('li', {}, s)));
+  $('chapitre-compteur').textContent = `${etat.chapitre + 1} / ${CAMPAGNE.chapitres.length}`;
+  $('chapitre-prec').disabled = etat.chapitre === 0;
+  $('chapitre-suiv').disabled = etat.chapitre === CAMPAGNE.chapitres.length - 1;
+  $('frise-chapitres').replaceChildren(...CAMPAGNE.chapitres.map((c, i) =>
+    el('li', {
+      class: i === etat.chapitre ? 'actuel' : i < etat.chapitre ? 'fait' : '',
+      title: `Chapitre ${c.numero} : ${c.titre}`
+    }, String(c.numero))));
+}
+
+$('chapitre-prec').addEventListener('click', () => socket.emit('chapitre', { index: etat.chapitre - 1 }));
+$('chapitre-suiv').addEventListener('click', () => socket.emit('chapitre', { index: etat.chapitre + 1 }));
+
+function afficherGroupe() {
+  const estMj = moi.role === 'mj';
+  const items = etat.joueurs
+    .slice()
+    .sort((a, b) => (a.role === 'mj' ? -1 : b.role === 'mj' ? 1 : 0))
+    .map((j) => {
+      const c = CLASSES[j.classe];
+      const entete = el('div', {},
+        el('strong', {}, j.role === 'mj' ? '👑 ' : `${c.icone} `, j.nom),
+        ' — ', j.role === 'mj' ? 'Maître du Jeu' : c.nom,
+        j.connecte ? '' : ' (hors ligne)');
+      if (j.role === 'mj') return el('li', { class: j.connecte ? '' : 'hors-ligne' }, entete);
+      const peutModifier = estMj || j.id === moi.joueurId;
+      return el('li', { class: j.connecte ? '' : 'hors-ligne' },
+        entete,
+        el('div', { class: 'barre-pv', title: `${j.pv}/${j.pvMax} PV` },
+          el('span', { style: `width:${(100 * j.pv) / j.pvMax}%` })),
+        el('div', { class: 'pv-controles' },
+          `PV ${j.pv}/${j.pvMax}`,
+          peutModifier ? el('button', { type: 'button', 'aria-label': `Retirer 1 PV à ${j.nom}`, onclick: () => changerPv(j, -1) }, '−') : null,
+          peutModifier ? el('button', { type: 'button', 'aria-label': `Ajouter 1 PV à ${j.nom}`, onclick: () => changerPv(j, +1) }, '+') : null));
+    });
+  $('liste-groupe').replaceChildren(...items);
+}
+
+function changerPv(joueur, delta) {
+  socket.emit('pv', { cible: joueur.id, valeur: joueur.pv + delta });
+}
+
+function afficherFiche() {
+  const fiche = $('ma-fiche');
+  const j = etat.joueurs.find((x) => x.id === moi.joueurId);
+  const zoneNotes = el('textarea', { placeholder: 'Tes notes (sauvegardées automatiquement)…', 'aria-label': 'Notes' });
+  zoneNotes.value = moi.notes || '';
+  let minuteur;
+  zoneNotes.addEventListener('input', () => {
+    moi.notes = zoneNotes.value;
+    clearTimeout(minuteur);
+    minuteur = setTimeout(() => socket.emit('notes', { texte: zoneNotes.value }), 600);
+  });
+
+  // On ne reconstruit pas la fiche si l'utilisateur est en train d'écrire ses notes.
+  if (fiche.contains(document.activeElement) && document.activeElement.tagName === 'TEXTAREA') return;
+
+  if (!j || j.role === 'mj') {
+    fiche.replaceChildren(el('h2', {}, 'Carnet du MJ'),
+      el('p', {}, 'Coche « Secret » pour lancer des dés que seul toi verras.'), zoneNotes);
+    return;
+  }
+  const c = CLASSES[j.classe];
+  fiche.replaceChildren(
+    el('h2', {}, `${c.icone} ${j.nom} — ${c.nom}`),
+    el('div', { class: 'stats' }, ...Object.entries(c.stats).map(([s, v]) =>
+      el('div', {}, el('b', {}, s), `${v} (${signe(modificateur(v))})`,
+        el('br'),
+        el('button', { type: 'button', title: `Jet de ${s}`, onclick: () => lancerDes(`1d20${signe(modificateur(v))}`, `Jet de ${s}`) }, '🎲')))),
+    el('h3', {}, 'Capacités'),
+    el('ul', {}, ...c.capacites.map((x) => el('li', {}, x))),
+    el('h3', {}, 'Équipement'),
+    el('ul', {}, ...c.equipement.map((x) => el('li', {}, x))),
+    el('h3', {}, 'Notes'),
+    zoneNotes
+  );
+}
+
+function heure(ts) {
+  return new Date(ts).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+}
+
+function ajouterAuJournal(e) {
+  const journal = $('journal');
+  let li;
+  if (e.type === 'systeme') {
+    li = el('li', { class: 'systeme' }, el('span', { class: 'heure' }, heure(e.date)), e.texte);
+  } else if (e.type === 'message') {
+    li = el('li', {}, el('span', { class: 'heure' }, heure(e.date)),
+      el('span', { class: 'auteur' }, `${e.role === 'mj' ? '👑 ' : ''}${e.auteur} : `), e.texte);
+  } else if (e.type === 'jet') {
+    const detail = e.details.map((d) => d.type === 'fixe'
+      ? `${d.signe < 0 ? '−' : '+'}${d.valeur}`
+      : `${d.signe < 0 ? '−' : ''}${d.nombre}d${d.faces} [${d.resultats.join(', ')}]`).join(' ');
+    li = el('li', { class: [e.special, e.secret ? 'secret' : ''].filter(Boolean).join(' ') },
+      el('span', { class: 'heure' }, heure(e.date)),
+      el('span', { class: 'auteur' }, `🎲 ${e.auteur}`),
+      e.raison ? ` (${e.raison})` : '',
+      e.secret ? ' [secret]' : '',
+      ' : ', el('span', { class: 'total' }, String(e.total)),
+      e.special === 'critique' ? ' — CRITIQUE !' : e.special === 'echec' ? ' — Échec critique…' : '',
+      el('div', { class: 'detail' }, `${e.expression} → ${detail}`));
+  }
+  if (!li) return;
+  const enBas = journal.scrollHeight - journal.scrollTop - journal.clientHeight < 40;
+  journal.append(li);
+  if (enBas) journal.scrollTop = journal.scrollHeight;
+}
+
+// ---------- Dés ----------
+const boutonsDes = $('boutons-des');
+for (const f of [4, 6, 8, 10, 12, 20, 100]) {
+  boutonsDes.append(el('button', { type: 'button', onclick: () => lancerDes(`1d${f}`, $('champ-raison').value) }, `d${f}`));
+}
+
+function lancerDes(expression, raison = '') {
+  $('erreur-des').textContent = '';
+  socket.emit('lancer', { expression, raison, secret: $('champ-secret').checked }, (rep) => {
+    if (!rep.ok) $('erreur-des').textContent = rep.erreur;
+  });
+}
+
+$('form-des').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  lancerDes($('champ-des').value, $('champ-raison').value);
+  $('champ-raison').value = '';
+});
+
+// ---------- Chat ----------
+$('form-message').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  const texte = $('champ-message').value.trim();
+  if (!texte) return;
+  socket.emit('message', { texte });
+  $('champ-message').value = '';
+});
+
+init();

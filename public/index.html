@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Crazy Bastards – Table de JDR</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=EB+Garamond:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- ========== Écran de connexion ========== -->
+  <main id="ecran-connexion" class="ecran">
+    <header class="titre-principal">
+      <h1>Crazy Bastards</h1>
+      <p class="sous-titre" id="titre-campagne">Table de jeu de rôle</p>
+    </header>
+
+    <form id="form-connexion" class="carte parchemin">
+      <p class="pitch" id="pitch-campagne"></p>
+
+      <label>Ton nom
+        <input id="champ-nom" required maxlength="30" placeholder="Ex. : Gromdal">
+      </label>
+      <label>Code de la partie
+        <input id="champ-code" required maxlength="20" placeholder="Ex. : TAVERNE42">
+      </label>
+
+      <fieldset class="choix-role">
+        <legend>Rôle</legend>
+        <label><input type="radio" name="role" value="joueur" checked> Joueur</label>
+        <label><input type="radio" name="role" value="mj"> Maître du Jeu</label>
+      </fieldset>
+
+      <fieldset id="choix-classe">
+        <legend>Choisis ta classe</legend>
+        <div id="grille-classes" class="grille-classes"></div>
+      </fieldset>
+
+      <p id="erreur-connexion" class="erreur" role="alert"></p>
+      <button type="submit" class="bouton-principal">Entrer dans la taverne</button>
+    </form>
+  </main>
+
+  <!-- ========== Table de jeu ========== -->
+  <main id="ecran-table" class="ecran cache">
+    <header class="barre-haut">
+      <h1>Crazy Bastards</h1>
+      <span id="info-partie"></span>
+    </header>
+
+    <div class="table">
+      <!-- Histoire -->
+      <section class="colonne carte parchemin" id="panneau-histoire">
+        <h2 id="chapitre-titre"></h2>
+        <p id="chapitre-intro" class="intro"></p>
+        <h3>Objectifs</h3>
+        <ul id="chapitre-objectifs"></ul>
+        <div id="zone-mj-scenes" class="cache">
+          <h3>Scènes prévues <small>(visible MJ)</small></h3>
+          <ul id="chapitre-scenes"></ul>
+        </div>
+        <nav id="nav-chapitres" class="nav-chapitres cache">
+          <button id="chapitre-prec" type="button">◀ Précédent</button>
+          <span id="chapitre-compteur"></span>
+          <button id="chapitre-suiv" type="button">Suivant ▶</button>
+        </nav>
+        <ol id="frise-chapitres" class="frise"></ol>
+      </section>
+
+      <!-- Journal, dés, chat -->
+      <section class="colonne carte" id="panneau-journal">
+        <h2>Journal de la partie</h2>
+        <ol id="journal" class="journal" aria-live="polite"></ol>
+
+        <div class="des">
+          <div class="boutons-des" id="boutons-des"></div>
+          <form id="form-des" class="ligne">
+            <input id="champ-des" value="1d20" aria-label="Expression de dés" placeholder="1d20+3">
+            <input id="champ-raison" maxlength="60" placeholder="Raison (ex. : attaque)" aria-label="Raison du jet">
+            <label id="label-secret" class="cache"><input type="checkbox" id="champ-secret"> Secret</label>
+            <button type="submit" class="bouton-principal">🎲 Lancer</button>
+          </form>
+          <p id="erreur-des" class="erreur" role="alert"></p>
+        </div>
+
+        <form id="form-message" class="ligne">
+          <input id="champ-message" maxlength="500" placeholder="Parler à la table…" aria-label="Message">
+          <button type="submit">Envoyer</button>
+        </form>
+      </section>
+
+      <!-- Groupe et fiche -->
+      <section class="colonne">
+        <div class="carte">
+          <h2>Le groupe</h2>
+          <ul id="liste-groupe" class="groupe"></ul>
+        </div>
+        <div class="carte parchemin" id="ma-fiche"></div>
+      </section>
+    </div>
+  </main>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
