@@ -74,8 +74,48 @@
       <section class="colonne panneau" id="panneau-histoire" data-onglet="histoire">
         <div class="verre carte-histoire">
           <div class="onglets cache" id="onglets-mj" role="tablist">
-            <button type="button" role="tab" class="onglet actif" data-vue="recit" aria-selected="true">📜 Récit</button>
-            <button type="button" role="tab" class="onglet" data-vue="notes-mj" aria-selected="false">🗝️ Notes du MJ</button>
+            <button type="button" role="tab" class="onglet actif" data-vue="acte" aria-selected="true">🎭 Acte</button>
+            <button type="button" role="tab" class="onglet" data-vue="recit" aria-selected="false">📜 Récit</button>
+            <button type="button" role="tab" class="onglet" data-vue="notes-mj" aria-selected="false">🗝️ Notes</button>
+            <button type="button" role="tab" class="onglet" data-vue="chronique" aria-selected="false">📖 Chronique</button>
+          </div>
+
+          <!-- Vue MJ : l'acte en cours -->
+          <div id="vue-acte" class="vue cache">
+            <p class="chapitre-numero" id="acte-chapitre"></p>
+            <h2 class="chapitre-titre" id="acte-titre"></h2>
+            <ol class="pastilles-actes" id="pastilles-actes" aria-label="Actes du chapitre"></ol>
+
+            <div class="phrase-mj">
+              <p class="phrase-etiquette">🎙️ À dire aux joueurs</p>
+              <p id="acte-phrase" class="phrase-texte"></p>
+              <div id="acte-adaptations" class="adaptations"></div>
+              <div class="phrase-actions">
+                <button type="button" class="bouton-secondaire" id="bouton-lire-acte">🔊 Lire</button>
+                <button type="button" class="bouton-secondaire" id="bouton-montrer-acte">📜 Montrer aux joueurs</button>
+              </div>
+            </div>
+
+            <h3>Ce qui peut arriver</h3>
+            <ul id="acte-conseils" class="conseils"></ul>
+
+            <form id="form-conclure" class="conclure">
+              <h3>Fin de l'acte : qu'est-ce qui s'est passé ?</h3>
+              <div id="acte-issues" class="issues"></div>
+              <label class="champ-note">
+                <span>Tes notes sur cet acte (facultatif)</span>
+                <textarea id="acte-note" maxlength="2000" placeholder="Ex. : Gromdal a insulté Brennart, Lyra a volé la bourse du chambellan…"></textarea>
+              </label>
+              <p class="aide">Les choix cochés adaptent automatiquement les phrases des actes suivants.</p>
+              <button type="submit" class="bouton-principal grand" id="bouton-conclure">Conclure l'acte ▶</button>
+            </form>
+          </div>
+
+          <!-- Vue MJ : mémoire de la campagne -->
+          <div id="vue-chronique" class="vue cache">
+            <h3>Mémoire de la campagne</h3>
+            <p class="aide">Tout ce que tu as noté à la fin de chaque acte. C'est ce qui adapte l'histoire.</p>
+            <ol id="liste-chronique" class="chronique"></ol>
           </div>
 
           <div id="vue-recit" class="vue">
@@ -90,8 +130,6 @@
           </div>
 
           <div id="vue-notes-mj" class="vue cache">
-            <h3>Scènes prévues</h3>
-            <ol id="chapitre-scenes" class="scenes"></ol>
             <h3>Personnages non joueurs</h3>
             <div id="chapitre-pnj" class="pnj"></div>
             <h3>Rencontres <small id="taille-groupe"></small></h3>

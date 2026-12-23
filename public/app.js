@@ -8,6 +8,9 @@ let moi = null;          // { joueurId, code, nom, role, notes }
 let etat = null;         // état public de la partie
 let chargement = false;  // vrai pendant la relecture de l'historique (pas d'animations)
 let pvPrecedents = {};   // pour animer les dégâts / soins
+let memoire = { drapeaux: [], chronique: [] }; // choix passés (MJ uniquement)
+let LIBELLES = {};       // id d'issue → libellé lisible
+let acteAffiche = null;  // pour ne pas effacer le formulaire du MJ à chaque mise à jour
 
 const COULEURS = {
   guerrier: '#e5484d', mage: '#9b7bff', voleur: '#3fb8a9',
@@ -133,6 +136,7 @@ async function init() {
   majBoutonSon();
   const r = await fetch('/api/campagne');
   ({ campagne: CAMPAGNE, classes: CLASSES } = await r.json());
+  for (const ch of CAMPAGNE.chapitres) for (const a of ch.actes || []) for (const i of a.issues || []) LIBELLES[i.id] = i.label;
   $('titre-campagne').textContent = `— ${CAMPAGNE.titre} —`;
   $('pitch-campagne').textContent = CAMPAGNE.pitch;
   afficherClasses([]);
@@ -228,7 +232,10 @@ function rejoindre(donnees) {
     chargement = true;
     $('journal').replaceChildren();
     rep.etat.journal.forEach(ajouterAuJournal);
+    if (rep.memoire) memoire = rep.memoire;
+    acteAffiche = null;
     majEtat(rep.etat);
+    if (moi.role === 'mj') montrerVue('acte');
     chargement = false;
     $('journal').scrollTop = $('journal').scrollHeight;
   });
@@ -250,6 +257,7 @@ socket.on('disconnect', () => {
   if (moi) toast('Connexion perdue, reconnexion en cours…', '⚠️');
 });
 socket.on('etat', majEtat);
+socket.on('memoire', (m) => { memoire = m; if (moi?.role === 'mj') { afficherActe(true); afficherChronique(); } });
 socket.on('journal', ajouterAuJournal);
 
 $('bouton-copier').addEventListener('click', async () => {
@@ -278,7 +286,7 @@ function majEtat(nouvelEtat) {
 
 function afficherChapitre() {
   const ch = CAMPAGNE.chapitres[etat.chapitre];
-  $('chapitre-numero').textContent = `Chapitre ${romain(ch.numero)} · sur ${romain(CAMPAGNE.chapitres.length)}`;
+  $('chapitre-numero').textContent = `Chapitre ${romain(ch.numero)} · Acte ${romain((etat.acte || 0) + 1)} sur ${romain(ch.actes.length)}`;
   $('chapitre-titre').textContent = ch.titre;
   $('chapitre-intro').textContent = ch.intro;
   $('chapitre-objectifs').replaceChildren(...ch.objectifs.map((o) => el('li', {}, o)));
@@ -287,7 +295,7 @@ function afficherChapitre() {
   $('chapitre-suiv').disabled = etat.chapitre === CAMPAGNE.chapitres.length - 1;
   $('frise-chapitres').replaceChildren(...CAMPAGNE.chapitres.map((c, i) =>
     el('li', { class: i === etat.chapitre ? 'actuel' : i < etat.chapitre ? 'fait' : '', title: `Chapitre ${c.numero} : ${c.titre}` }, romain(c.numero))));
-  if (moi.role === 'mj') afficherNotesMj(ch);
+  if (moi.role === 'mj') { afficherNotesMj(ch); afficherActe(); afficherChronique(); }
 }
 
 function carteChapitre() {
@@ -308,7 +316,6 @@ function afficherNotesMj(ch) {
   const heros = etat.joueurs.filter((j) => j.role === 'joueur');
   const grandGroupe = heros.length >= 6;
   $('taille-groupe').textContent = `· ${heros.length} joueur${heros.length > 1 ? 's' : ''} → version ${grandGroupe ? '6' : '4'}${heros.length === 5 ? ' + 1 sbire' : ''}`;
-  $('chapitre-scenes').replaceChildren(...ch.scenes.map((s) => el('li', {}, s)));
   $('chapitre-pnj').replaceChildren(...(ch.pnj || []).map((p) => el('div', { class: 'pnj-carte' },
     el('span', { class: 'pnj-avatar' }, p.nom.replace(/^(Lord|Capitaine|Frère|Mère|Duchesse|Le roi|L')\s*/i, '').charAt(0)),
     el('div', {}, el('strong', {}, p.nom), el('p', {}, p.role)))));
@@ -334,8 +341,7 @@ function montrerVue(vue) {
     o.classList.toggle('actif', actif);
     o.setAttribute('aria-selected', String(actif));
   });
-  $('vue-recit').classList.toggle('cache', vue !== 'recit');
-  $('vue-notes-mj').classList.toggle('cache', vue !== 'notes-mj');
+  for (const v of ['acte', 'recit', 'notes-mj', 'chronique']) $(`vue-${v}`).classList.toggle('cache', vue !== v);
 }
 document.querySelectorAll('#onglets-mj .onglet').forEach((o) => o.addEventListener('click', () => montrerVue(o.dataset.vue)));
 
@@ -348,18 +354,117 @@ $('chapitre-suiv').addEventListener('click', () => {
 });
 
 // ---------- Lecture à voix haute ----------
-$('bouton-lire').addEventListener('click', () => {
-  const b = $('bouton-lire');
+function lireAVoixHaute(texte, bouton) {
   if (!('speechSynthesis' in window)) return toast('Ton navigateur ne sait pas lire à voix haute.', '🔇');
   if (speechSynthesis.speaking) { speechSynthesis.cancel(); return; }
-  const phrase = new SpeechSynthesisUtterance($('chapitre-intro').textContent);
+  const libelle = bouton.textContent;
+  const phrase = new SpeechSynthesisUtterance(texte);
   phrase.lang = 'fr-FR'; phrase.rate = 0.95; phrase.pitch = 0.85;
   const voix = speechSynthesis.getVoices().find((v) => v.lang.startsWith('fr'));
   if (voix) phrase.voice = voix;
-  phrase.onstart = () => { b.classList.add('en-cours'); b.textContent = '⏹ Arrêter'; };
-  phrase.onend = phrase.onerror = () => { b.classList.remove('en-cours'); b.textContent = '🔊 Lire à voix haute'; };
+  phrase.onstart = () => { bouton.classList.add('en-cours'); bouton.textContent = '⏹ Arrêter'; };
+  phrase.onend = phrase.onerror = () => { bouton.classList.remove('en-cours'); bouton.textContent = libelle; };
   speechSynthesis.speak(phrase);
+}
+$('bouton-lire').addEventListener('click', () => lireAVoixHaute($('chapitre-intro').textContent, $('bouton-lire')));
+
+// =========================================================
+// Actes (vue MJ) : phrase à dire, conseils, conclusion
+// =========================================================
+// Choisit la phrase de l'acte selon les choix passés (drapeaux).
+function resoudrePhrase(acte, drapeaux) {
+  const d = new Set(drapeaux);
+  const vrai = (c) => (c.si || []).every((f) => d.has(f)) && !(c.sauf || []).some((f) => d.has(f));
+  const utilises = [];
+  let texte = acte.phrase;
+  const variante = (acte.variantes || []).find(vrai);
+  if (variante) {
+    texte = variante.texte;
+    utilises.push(...(variante.si || []).map((f) => ({ f, oui: true })), ...(variante.sauf || []).map((f) => ({ f, oui: false })));
+  }
+  for (const ajout of acte.ajouts || []) {
+    if (vrai(ajout)) { texte += ` ${ajout.texte}`; utilises.push(...(ajout.si || []).map((f) => ({ f, oui: true }))); }
+  }
+  const vus = new Set();
+  return { texte, utilises: utilises.filter((u) => !vus.has(u.f) && vus.add(u.f)) };
+}
+
+function afficherActe(forcer = false) {
+  if (!etat || moi?.role !== 'mj') return;
+  const ch = CAMPAGNE.chapitres[etat.chapitre];
+  const index = etat.acte || 0;
+  const acte = ch.actes[index];
+  if (!acte) return;
+  const cle = `${etat.chapitre}-${index}`;
+
+  $('acte-chapitre').textContent = `Chapitre ${romain(ch.numero)} · ${ch.titre}`;
+  $('acte-titre').textContent = `Acte ${romain(index + 1)} — ${acte.titre}`;
+  const conclus = new Set(memoire.chronique.filter((c) => c.chapitre === etat.chapitre).map((c) => c.acte));
+  $('pastilles-actes').replaceChildren(...ch.actes.map((a, i) => el('li', {},
+    el('button', {
+      type: 'button', class: `pastille${i === index ? ' actuel' : ''}${conclus.has(i) ? ' conclu' : ''}`,
+      title: `Acte ${i + 1} : ${a.titre}${conclus.has(i) ? ' (conclu)' : ''}`, 'aria-current': i === index ? 'step' : null,
+      onclick: () => socket.emit('acte', { index: i })
+    }, romain(i + 1)))));
+
+  const { texte, utilises } = resoudrePhrase(acte, memoire.drapeaux);
+  $('acte-phrase').textContent = texte;
+  $('acte-adaptations').replaceChildren(...(utilises.length
+    ? [el('span', { class: 'adaptation-titre' }, '✒️ Adapté selon vos parties :'), ...utilises.map((u) =>
+      el('span', { class: `badge-adaptation${u.oui ? '' : ' non'}` }, `${u.oui ? '' : 'Pas encore : '}${LIBELLES[u.f] || u.f}`))]
+    : []));
+  $('acte-conseils').replaceChildren(...acte.conseils.map((c) => el('li', {}, c)));
+
+  // Le formulaire n'est reconstruit que si l'acte change (pour ne pas effacer ce que le MJ coche).
+  if (cle === acteAffiche && !forcer) return;
+  if (cle !== acteAffiche) forcer = true;
+  acteAffiche = cle;
+  const deja = memoire.chronique.find((c) => c.chapitre === etat.chapitre && c.acte === index);
+  const cochees = new Set(deja?.issues || []);
+  $('acte-issues').replaceChildren(...acte.issues.map((i) => el('label', { class: 'issue' },
+    el('input', { type: 'checkbox', value: i.id, checked: cochees.has(i.id) }),
+    el('span', {}, i.label))));
+  if (forcer) $('acte-note').value = deja?.note || '';
+  const dernier = index === ch.actes.length - 1;
+  $('bouton-conclure').textContent = deja ? '✒️ Mettre à jour la conclusion' : dernier ? 'Conclure le dernier acte du chapitre ✔' : 'Conclure l\'acte et passer au suivant ▶';
+}
+
+$('bouton-lire-acte').addEventListener('click', () => lireAVoixHaute($('acte-phrase').textContent, $('bouton-lire-acte')));
+$('bouton-montrer-acte').addEventListener('click', () => {
+  socket.emit('narration', { texte: $('acte-phrase').textContent });
+  toast('La phrase est affichée dans les chroniques des joueurs.', '📜');
 });
+
+$('form-conclure').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  const issues = [...document.querySelectorAll('#acte-issues input:checked')].map((i) => i.value);
+  socket.emit('conclure', { issues, note: $('acte-note').value }, (rep) => {
+    if (!rep.ok) return toast(rep.erreur, '⚠️');
+    if (rep.finChapitre) {
+      toast(etat.chapitre < CAMPAGNE.chapitres.length - 1
+        ? 'Chapitre terminé ! Clique sur « Chapitre suivant » quand la table est prête.'
+        : 'La campagne est terminée. Bravo à toute la compagnie !', '🏆');
+    } else {
+      toast('Acte conclu. La suite s\'adapte à vos choix.', '✒️');
+    }
+  });
+});
+
+function afficherChronique() {
+  const liste = memoire.chronique.slice().sort((a, b) => a.chapitre - b.chapitre || a.acte - b.acte);
+  if (!liste.length) {
+    $('liste-chronique').replaceChildren(el('li', { class: 'vide' }, 'Aucun acte conclu pour l\'instant. Les choix apparaîtront ici.'));
+    return;
+  }
+  $('liste-chronique').replaceChildren(...liste.map((c) => el('li', { class: 'entree-chronique' },
+    el('div', { class: 'entree-titre' },
+      el('strong', {}, `Ch. ${romain(c.chapitre + 1)} · Acte ${romain(c.acte + 1)} — ${c.titre}`),
+      el('button', { type: 'button', class: 'bouton-mini', title: 'Annuler cette conclusion', onclick: () => {
+        if (confirm('Annuler cette conclusion ? Ses choix ne compteront plus pour la suite.')) socket.emit('annuler-conclusion', { chapitre: c.chapitre, acte: c.acte });
+      } }, '✕')),
+    c.issues.length ? el('div', { class: 'puces-issues' }, ...c.issues.map((i) => el('span', { class: 'badge-adaptation' }, LIBELLES[i] || i))) : el('em', {}, 'Rien de coché.'),
+    c.note ? el('p', { class: 'note-chronique' }, c.note) : null)));
+}
 
 // ---------- Groupe ----------
 function afficherGroupe() {
@@ -462,6 +567,11 @@ function ajouterAuJournal(e) {
     li = el('li', { class: `e-message${estMoi ? ' moi' : ''}${e.role === 'mj' ? ' mj' : ''}`, style: { '--c': couleur(auteur) } },
       avatar(auteur),
       el('div', { class: 'bulle' }, el('span', { class: 'qui' }, e.auteur, el('span', { class: 'heure' }, heure(e.date))), e.texte));
+    if (!chargement && !estMoi) Son.jouer('notif');
+  } else if (e.type === 'narration') {
+    li = el('li', { class: 'e-narration' },
+      el('p', { class: 'narration-titre' }, '🎙️ Le Maître du Jeu raconte'),
+      el('p', { class: 'narration-texte' }, e.texte));
     if (!chargement && !estMoi) Son.jouer('notif');
   } else if (e.type === 'jet') {
     const detail = e.details.map((d) => d.type === 'fixe'

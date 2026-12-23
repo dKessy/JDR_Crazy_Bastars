@@ -106,12 +106,6 @@ const CAMPAGNE = {
         'Échapper aux accusations de la garde royale',
         'Trouver qui a vidé le cercueil'
       ],
-      scenes: [
-        'Sur la route : embuscade de brigands payés pour « retarder » le convoi (ils ne savent pas par qui).',
-        'Aux portes : le cercueil vide, la cour accuse les héros, arrestation.',
-        'Au cachot : le maître-espion Orvane les fait libérer en échange d\'une enquête discrète.',
-        'Indice : une rune gravée à l\'intérieur du cercueil, et une odeur de soufre (jet de SAG DD 12).'
-      ],
       pnj: [
         { nom: 'Capitaine Brennart', role: 'Chef de l\'escorte, honnête mais borné. Accuse les héros.' },
         { nom: 'Orvane', role: 'Maître-espion du roi, aimable et manipulateur. Sait que le roi est vivant mais ne le dit pas.' },
@@ -144,13 +138,6 @@ const CAMPAGNE = {
         'Retrouver le passeur Fenwick',
         'Découvrir qui finance les brigands de l\'embuscade'
       ],
-      scenes: [
-        'Taverne du Rat Pendu : partie de dés truquée pour obtenir un rendez-vous (vrai jet de dés au site !).',
-        'Mission pour la Mère Corbeau : voler un registre chez un usurier de la maison Varrec.',
-        'Poursuite sur les toits derrière Fenwick, qui a peur pour sa vie.',
-        'Égouts profonds : le repaire d\'un rat-garou chargé de faire taire Fenwick.',
-        'Révélation : une lettre signée du sceau Varrec : « Le pacte doit être payé. Trouvez le sang. »'
-      ],
       pnj: [
         { nom: 'Mère Corbeau', role: 'Vieille femme aveugle, chef des Silencieux. Tient parole, toujours.' },
         { nom: 'Fenwick', role: 'Passeur nerveux. A conduit le roi déguisé vers le nord. Veut une protection.' },
@@ -182,14 +169,6 @@ const CAMPAGNE = {
         'S\'infiltrer au bal et rester discret',
         'Empêcher l\'assassinat de la duchesse Elmira',
         'Découvrir ce que la maison Varrec sait de la lignée royale'
-      ],
-      scenes: [
-        'Entrée au bal : tenue, nom d\'emprunt, jets de CHA ou de discrétion.',
-        'Les cinq maisons font chacune une offre aux héros (or, titre, terres). Laisser les joueurs négocier.',
-        'Duel d\'honneur provoqué par un jeune noble arrogant.',
-        'Minuit : l\'assassin frappe pendant le discours. Combat dans la salle de bal.',
-        'Les archives de Varrec : un arbre généalogique montre que le roi a eu un enfant illégitime… nom effacé.',
-        'Fin : Orvane avoue que le roi est vivant, caché au monastère au-delà de la Forêt de Brumeval.'
       ],
       pnj: [
         { nom: 'Duchesse Elmira', role: 'Candidate au trône, juste et prudente. Cible de l\'assassin.' },
@@ -224,14 +203,6 @@ const CAMPAGNE = {
         'Retrouver le roi Aldric et entendre sa confession',
         'Défendre le monastère contre les cultistes'
       ],
-      scenes: [
-        'La dryade Sylwen offre un passage sûr en échange de la promesse de chasser les loups.',
-        'Chênegris : un village accueillant, un banquet trop généreux… la nourriture est empoisonnée (CON DD 13).',
-        'Le « protecteur » du village est Morvak, un loup-garou béni par le démon.',
-        'Le monastère : Aldric avoue avoir signé un pacte avec le démon Vharzul il y a 40 ans pour gagner la guerre. Prix : le sang de toute sa lignée.',
-        'RÉVÉLATION : la rune réagit au contact d\'un des héros. C\'est l\'enfant illégitime du roi (voir adaptation).',
-        'Siège nocturne du monastère par les cultistes de Varrec.'
-      ],
       pnj: [
         { nom: 'Sylwen', role: 'Dryade ancienne, méfiante envers les humains.' },
         { nom: 'Morvak', role: 'Chef des loups, ancien chasseur maudit. Peut être libéré plutôt que tué.' },
@@ -264,13 +235,6 @@ const CAMPAGNE = {
         'Trouver l\'entrée de la forteresse',
         'Ouvrir les Portes de Fer',
         'Récupérer le Contrat de Sang avant les hommes de Varrec'
-      ],
-      scenes: [
-        'Le pont suspendu au-dessus du vide (jets de DEX DD 12, une corde qui lâche).',
-        'Les Portes de Fer : énigme naine : « Je nais du feu, je vis dans l\'eau, je meurs dans l\'air. » (Réponse : l\'acier/la lame trempée.)',
-        'Les spectres des forgerons : ils attaquent, sauf si on leur promet de détruire le contrat qui les maudit.',
-        'La Grande Forge : le Golem de forge garde le contrat.',
-        'Lord Varrec arrive avec ses hommes : il veut le contrat pour le remettre à Vharzul. Il s\'enfuit avec ou sans lui selon le combat.'
       ],
       pnj: [
         { nom: 'Thrain le Spectre', role: 'Maître-forgeron mort. Peut devenir allié s\'il est apaisé.' },
@@ -305,13 +269,6 @@ const CAMPAGNE = {
         'Affronter Vharzul et détruire le Contrat de Sang',
         'Décider qui portera la couronne'
       ],
-      scenes: [
-        'Retour à Valcendre : les alliés des chapitres précédents viennent aider (chaque allié retire un ennemi du combat final).',
-        'La cathédrale : Varrec dévoile sa vraie nature, à moitié démon.',
-        'Vharzul apparaît : il propose un marché au bâtard royal (sa vie contre celle de ses amis).',
-        'Pour détruire le contrat, il faut le jeter dans le feu de Vharzul pendant le combat (action + jet de FOR ou DEX DD 15 au corps à corps du démon).',
-        'Épilogue : le roi meurt libéré, ou survit ; le bâtard royal peut prendre la couronne, la donner à la duchesse, ou la briser.'
-      ],
       pnj: [
         { nom: 'Vharzul', role: 'Démon du pacte, grand, cornu, poli et cruel. Aime les marchés.' },
         { nom: 'Lord Varrec', role: 'Mi-démon, désespéré.' },
@@ -333,5 +290,9 @@ const CAMPAGNE = {
     }
   ]
 };
+
+// Chaque chapitre reçoit ses actes (phrases du MJ, conseils, issues) depuis data/actes.js.
+const ACTES = require('./actes');
+CAMPAGNE.chapitres.forEach((ch, i) => { ch.actes = ACTES[i] || []; });
 
 module.exports = { CLASSES, CAMPAGNE };

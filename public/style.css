@@ -253,7 +253,7 @@ legend { font-weight: 600; margin-bottom: .6rem; padding: 0; }
 .journal::-webkit-scrollbar, .carte-histoire::-webkit-scrollbar { width: 8px; }
 .journal::-webkit-scrollbar-thumb, .carte-histoire::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, .12); border-radius: 8px; }
 .journal li { animation: entree .35s cubic-bezier(.2, .8, .2, 1); }
-.journal[data-filtre="jet"] li:not(.e-jet), .journal[data-filtre="message"] li:not(.e-message) { display: none; }
+.journal[data-filtre="jet"] li:not(.e-jet), .journal[data-filtre="message"] li:not(.e-message):not(.e-narration) { display: none; }
 
 .e-systeme { align-self: center; text-align: center; font-size: .8rem; color: var(--texte-doux); padding: .25rem .8rem; border-radius: 999px; background: rgba(255, 255, 255, .04); max-width: 90%; }
 .e-systeme.chapitre { font-family: var(--police-titre); color: var(--or-2); background: rgba(240, 182, 90, .12); font-size: .9rem; padding: .4rem 1rem; }
@@ -737,3 +737,65 @@ legend small { font-family: var(--police-ui); color: var(--texte-doux); font-siz
 }
 .barre-haut > * { min-width: 0; }
 .pilule { max-width: 11rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* =========================================================
+   Actes du MJ, chronique et narration
+   ========================================================= */
+.onglets { flex-wrap: wrap; }
+.onglet { font-size: .78rem; padding: .45rem .3rem; }
+
+.pastilles-actes { list-style: none; display: flex; gap: .4rem; padding: 0; margin: 0 0 1rem; }
+.pastille {
+  width: 2.2rem; height: 2.2rem; padding: 0; border-radius: 50%; font-family: 'Cinzel', serif; font-size: .75rem;
+  background: radial-gradient(circle at 40% 35%, #3a2614, #1a0f07); border: 2px solid #5b3a1c; color: #8a7352;
+}
+.pastille.conclu { color: #2a1608; background: radial-gradient(circle at 40% 35%, var(--laiton-clair), var(--laiton) 60%, #7a4f1c); border-color: #7a4f1c; }
+.pastille.actuel { color: #fbe9c8; background: radial-gradient(circle at 40% 35%, var(--cire-claire), var(--cire) 70%); border-color: var(--laiton-clair); box-shadow: 0 0 12px rgba(255, 120, 40, .6); }
+
+.phrase-mj {
+  position: relative; color: var(--encre); background: var(--papier); border-radius: 2px;
+  padding: 1rem 1.2rem; margin-bottom: .5rem;
+  box-shadow: inset 0 0 50px rgba(120, 70, 20, .45), 0 10px 26px rgba(0, 0, 0, .55);
+  border-left: 5px solid var(--cire);
+}
+.phrase-etiquette { margin: 0 0 .4rem; font-family: 'Cinzel', serif; font-size: .72rem; letter-spacing: .16em; text-transform: uppercase; color: var(--cire); font-weight: 800; }
+.phrase-texte { margin: 0; font-family: var(--police-recit); font-size: 1.18rem; line-height: 1.6; }
+.adaptations { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .7rem; align-items: center; }
+.adaptation-titre { font-size: .78rem; font-style: italic; color: #6b4a24; margin-right: .2rem; }
+.badge-adaptation { font-size: .74rem; padding: .15rem .55rem; border-radius: 3px; background: rgba(142, 28, 28, .14); border: 1px solid rgba(142, 28, 28, .35); color: #5c1212; }
+.badge-adaptation.non { background: rgba(60, 60, 60, .1); border-color: rgba(60, 60, 60, .3); color: #555; }
+.phrase-actions { display: flex; gap: .4rem; flex-wrap: wrap; margin-top: .8rem; }
+.phrase-actions button { font-size: .8rem; padding: .35rem .7rem; background: rgba(90, 50, 20, .12); border-color: rgba(43, 29, 18, .3); color: var(--encre); box-shadow: none; font-family: 'Cinzel', serif; }
+.phrase-actions button:hover:not(:disabled) { background: rgba(90, 50, 20, .25); border-color: rgba(43, 29, 18, .5); }
+.phrase-actions button.en-cours { background: var(--cire); color: #fff; }
+
+.conseils { padding-left: 1.1rem; margin: 0; display: grid; gap: .35rem; color: var(--texte-doux); }
+.conseils li::marker { content: '✦  '; color: var(--laiton); }
+
+.conclure { margin-top: 1.2rem; padding: 1rem; border: 1px dashed var(--laiton); border-radius: 4px; background: rgba(0, 0, 0, .22); }
+.conclure h3 { margin-top: 0; }
+.issues { display: grid; gap: .4rem; }
+.issue { display: flex; gap: .6rem; align-items: flex-start; padding: .55rem .7rem; border-radius: 3px; cursor: pointer; background: rgba(0, 0, 0, .3); border: 1px solid #4a2f19; transition: border-color .2s, background .2s; }
+.issue:hover { border-color: var(--laiton); }
+.issue input { width: 1.1rem; height: 1.1rem; margin: .15rem 0 0; accent-color: var(--cire-claire); flex: none; box-shadow: none; }
+.issue:has(input:checked) { background: rgba(142, 28, 28, .22); border-color: var(--cire-claire); }
+.champ-note { display: grid; gap: .3rem; margin-top: .8rem; font-size: .85rem; color: var(--laiton-clair); }
+.champ-note textarea { min-height: 4.5rem; resize: vertical; }
+.aide { font-size: .8rem; color: var(--texte-doux); font-style: italic; margin: .5rem 0 .7rem; }
+
+.chronique { list-style: none; padding: 0; margin: 0; display: grid; gap: .6rem; }
+.chronique .vide { color: var(--texte-doux); font-style: italic; }
+.entree-chronique { padding: .7rem; border-radius: 3px; background: rgba(0, 0, 0, .3); border-left: 3px solid var(--laiton); }
+.entree-titre { display: flex; justify-content: space-between; gap: .5rem; align-items: center; margin-bottom: .4rem; }
+.entree-titre strong { font-family: 'Cinzel', serif; font-size: .85rem; color: var(--laiton-clair); }
+.puces-issues { display: flex; flex-wrap: wrap; gap: .3rem; }
+.puces-issues .badge-adaptation { background: rgba(201, 151, 63, .15); border-color: rgba(201, 151, 63, .4); color: var(--texte); }
+.note-chronique { margin: .5rem 0 0; font-family: var(--police-recit); font-style: italic; color: var(--texte-doux); }
+.bouton-mini { padding: .1rem .45rem; font-size: .75rem; }
+
+.e-narration {
+  align-self: stretch; padding: .8rem 1rem; color: var(--encre); background: var(--papier); border-radius: 2px;
+  border-left: 5px solid var(--cire); box-shadow: 0 4px 12px rgba(0, 0, 0, .5), inset 0 0 30px rgba(120, 70, 20, .3);
+}
+.narration-titre { margin: 0 0 .3rem; font-family: 'Cinzel', serif; font-size: .7rem; letter-spacing: .14em; text-transform: uppercase; color: var(--cire); font-weight: 800; }
+.narration-texte { margin: 0; font-family: var(--police-recit); font-size: 1.08rem; line-height: 1.55; }

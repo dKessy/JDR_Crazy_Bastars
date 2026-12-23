@@ -47,6 +47,26 @@ test('partie complète : MJ + joueurs, classes uniques, dés, chapitres', async 
   mj.emit('chapitre', { index: 2 });
   assert.equal((await etatMj).chapitre, 2);
 
+  // Actes : seul le MJ conclut, les choix deviennent des drapeaux et l'acte avance
+  assert.equal(parties.TEST.acte, 0, 'un nouveau chapitre commence à l\'acte 1');
+  assert.equal((await emettre(j1, 'conclure', { issues: ['allie_elmira'] })).ok, false);
+  const memoireRecue = new Promise((r) => mj.once('memoire', r));
+  const conclusion = await emettre(mj, 'conclure', { issues: ['entree_discrete', 'inventee'], note: 'Lyra a chanté' });
+  assert.ok(conclusion.ok);
+  const m = await memoireRecue;
+  assert.deepEqual(m.drapeaux, ['entree_discrete'], 'les issues inconnues sont ignorées');
+  assert.equal(parties.TEST.acte, 1);
+
+  // Narration du MJ visible par les joueurs
+  const narration = new Promise((r) => { const f = (e) => { if (e.type === 'narration') { j2.off('journal', f); r(e); } }; j2.on('journal', f); });
+  mj.emit('narration', { texte: 'La musique s\'arrête.' });
+  assert.equal((await narration).type, 'narration');
+
+  // Annuler la conclusion retire le drapeau
+  const memoire2 = new Promise((r) => mj.once('memoire', r));
+  mj.emit('annuler-conclusion', { chapitre: 2, acte: 0 });
+  assert.deepEqual((await memoire2).drapeaux, []);
+
   // Reconnexion avec le même identifiant
   const j1bis = nouveau();
   const reco = await emettre(j1bis, 'rejoindre', { nom: 'Gromdal', code: 'TEST', joueurId: r1.joueurId });
