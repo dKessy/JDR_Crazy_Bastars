@@ -7,7 +7,7 @@
   <title>Crazy Bastards – Table de JDR</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=EB+Garamond:ital,wght@0,400;0,600;1,400&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Cinzel+Decorative:wght@700;900&family=MedievalSharp&family=EB+Garamond:ital,wght@0,400;0,600;1,400&family=Alegreya+Sans:wght@400;500;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -16,9 +16,10 @@
   <!-- ========== Écran de connexion ========== -->
   <main id="ecran-connexion" class="ecran">
     <header class="hero">
-      <p class="sur-titre">Table de jeu de rôle en ligne</p>
+      <p class="sur-titre">⚜ Taverne du Bâtard Fou · Table de jeu de rôle ⚜</p>
       <h1 class="logo">Crazy Bastards</h1>
       <p class="sous-titre" id="titre-campagne"></p>
+      <div class="ornement" aria-hidden="true"><span></span>❦<span></span></div>
       <p class="pitch" id="pitch-campagne"></p>
     </header>
 
@@ -117,7 +118,7 @@
       <section class="colonne panneau" id="panneau-journal" data-onglet="table">
         <div class="verre carte-journal">
           <div class="entete-journal">
-            <h2>Journal</h2>
+            <h2>Chroniques de la table</h2>
             <div class="filtres" role="group" aria-label="Filtrer le journal">
               <button type="button" class="filtre actif" data-filtre="tout">Tout</button>
               <button type="button" class="filtre" data-filtre="jet">🎲 Jets</button>
@@ -143,7 +144,7 @@
           </div>
 
           <form id="form-message" class="ligne-message">
-            <input id="champ-message" maxlength="500" placeholder="Parler à la table… (astuce : /r 2d6+3)" aria-label="Message" autocomplete="off">
+            <input id="champ-message" maxlength="500" placeholder="Prends la parole, aventurier… (astuce : /r 2d6+3)" aria-label="Message" autocomplete="off">
             <button type="submit" class="bouton-principal" aria-label="Envoyer">➤</button>
           </form>
         </div>
@@ -152,7 +153,7 @@
       <!-- Groupe et fiche -->
       <section class="colonne panneau" id="panneau-groupe" data-onglet="groupe">
         <div class="verre">
-          <h2>Le groupe <small id="compte-groupe"></small></h2>
+          <h2>La compagnie <small id="compte-groupe"></small></h2>
           <ul id="liste-groupe" class="groupe"></ul>
         </div>
         <div class="verre fiche" id="ma-fiche"></div>

@@ -413,7 +413,7 @@ legend { font-weight: 600; margin-bottom: .6rem; padding: 0; }
   #panneau-groupe.visible { display: flex; }
   .logo.petit { font-size: 1rem; }
   .pilule { padding: .45rem .6rem; font-size: .8rem; }
-  .carte-histoire, .carte-journal { position: static; max-height: none; }
+  .carte-histoire, .carte-journal { position: relative; top: auto; max-height: none; }
   .carte-journal { height: calc(100dvh - 190px); }
   .boutons-des { grid-template-columns: repeat(7, 1fr); }
   .nav-mobile {
@@ -456,3 +456,284 @@ legend { font-weight: 600; margin-bottom: .6rem; padding: 0; }
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
   #braises { display: none; }
 }
+
+/* =========================================================
+   HABILLAGE « TAVERNE MÉDIÉVALE »
+   (posé par-dessus le thème moderne : bois, laiton, parchemin, cire)
+   ========================================================= */
+:root {
+  --police-ui: 'Alegreya Sans', 'Segoe UI', sans-serif;
+  --police-deco: 'Cinzel Decorative', 'Cinzel', serif;
+  --police-medievale: 'MedievalSharp', 'Cinzel', serif;
+  --chene: #2b1a0f;
+  --chene-clair: #4a2f1a;
+  --laiton: #c9973f;
+  --laiton-clair: #f1cf7a;
+  --fer: #1a1714;
+  --cire: #8e1c1c;
+  --cire-claire: #b5332a;
+  --parchemin: #ecdcb6;
+  --parchemin-fonce: #d6bf8c;
+  --encre: #2a1a0e;
+  --texte: #f3e6cc;
+  --texte-doux: #c8b28a;
+  --bord: rgba(201, 151, 63, .28);
+  --bord-fort: rgba(241, 207, 122, .6);
+  --bois:
+    linear-gradient(180deg, rgba(255, 190, 110, .07), transparent 35%),
+    repeating-linear-gradient(91deg, rgba(0, 0, 0, .16) 0 1px, transparent 1px 6px),
+    repeating-linear-gradient(89deg, rgba(255, 230, 180, .025) 0 2px, transparent 2px 15px),
+    linear-gradient(180deg, #33200f, #24160b);
+  --papier:
+    radial-gradient(circle at 15% 10%, rgba(255, 255, 255, .45), transparent 35%),
+    radial-gradient(circle at 85% 90%, rgba(120, 70, 20, .25), transparent 45%),
+    linear-gradient(160deg, #f2e4c2, #dcc492);
+}
+
+body {
+  font-size: 16px;
+  background:
+    radial-gradient(ellipse 70% 45% at 50% -8%, rgba(255, 160, 70, .28), transparent 70%),
+    radial-gradient(ellipse 40% 50% at 0% 100%, rgba(255, 100, 40, .16), transparent 70%),
+    radial-gradient(ellipse 40% 50% at 100% 100%, rgba(255, 100, 40, .12), transparent 70%),
+    repeating-linear-gradient(0deg, transparent 0 78px, rgba(0, 0, 0, .55) 78px 80px),
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, .12) 0 1px, transparent 1px 9px),
+    linear-gradient(180deg, #1d120a, #120b06);
+  background-attachment: fixed;
+}
+/* Vignette sombre façon lueur de bougie */
+body::after { content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 0; box-shadow: inset 0 0 220px 40px rgba(0, 0, 0, .85); }
+
+/* ---------- Panneaux en chêne cerclés de laiton ---------- */
+.verre {
+  background: var(--bois);
+  border: 1px solid #0c0704;
+  border-radius: 6px;
+  box-shadow:
+    inset 0 0 0 3px #5b3a1c,
+    inset 0 0 0 4px rgba(241, 207, 122, .35),
+    inset 0 0 40px rgba(0, 0, 0, .55),
+    0 14px 40px rgba(0, 0, 0, .6);
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+/* Rivets aux quatre coins */
+.verre::before {
+  content: ''; position: absolute; inset: 7px; pointer-events: none; z-index: 0;
+  background:
+    radial-gradient(circle at 4px 4px, var(--laiton-clair) 0 1.5px, #7a5320 2.5px 3.5px, transparent 4px) top left,
+    radial-gradient(circle at calc(100% - 4px) 4px, var(--laiton-clair) 0 1.5px, #7a5320 2.5px 3.5px, transparent 4px) top right,
+    radial-gradient(circle at 4px calc(100% - 4px), var(--laiton-clair) 0 1.5px, #7a5320 2.5px 3.5px, transparent 4px) bottom left,
+    radial-gradient(circle at calc(100% - 4px) calc(100% - 4px), var(--laiton-clair) 0 1.5px, #7a5320 2.5px 3.5px, transparent 4px) bottom right;
+  background-repeat: no-repeat;
+}
+.verre > * { position: relative; z-index: 1; }
+/* Les panneaux non collants servent de repère aux rivets */
+.panneau-connexion, #panneau-groupe > .verre { position: relative; }
+html { background: #120b06; }
+.nav-mobile.verre::before { display: none; }
+
+/* ---------- Typographie ---------- */
+.logo {
+  font-family: var(--police-deco); font-weight: 900; letter-spacing: .02em;
+  background: linear-gradient(180deg, #fff1c4 0%, var(--laiton-clair) 30%, var(--laiton) 60%, #7a4f1c 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 2px 0 #2a1608) drop-shadow(0 0 22px rgba(255, 170, 70, .35));
+}
+h2 {
+  font-family: var(--police-medievale); font-weight: 400; font-size: 1.25rem; letter-spacing: .03em;
+  color: var(--laiton-clair); text-shadow: 0 2px 0 #000;
+}
+h2::before { content: '❧ '; color: var(--laiton); font-size: .9em; }
+h3 { font-family: 'Cinzel', serif; color: var(--laiton); letter-spacing: .18em; display: flex; align-items: center; gap: .6rem; }
+h3::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, rgba(201, 151, 63, .6), transparent); }
+.chapitre-titre, .fiche-entete h2, .carte-chapitre h2 { font-family: var(--police-medievale); }
+.chapitre-titre::before, .fiche-entete h2::before, .carte-chapitre h2::before { content: none; }
+.chapitre-numero { font-family: 'Cinzel', serif; color: var(--cire-claire); }
+
+.sur-titre { font-family: 'Cinzel', serif; color: var(--laiton); letter-spacing: .22em; }
+.sous-titre { font-family: var(--police-medievale); color: var(--laiton-clair); font-size: 1.3rem; }
+.pitch { color: #d9c39a; }
+.ornement { display: flex; align-items: center; justify-content: center; gap: .8rem; color: var(--laiton); font-size: 1.4rem; margin: .6rem auto 0; max-width: 420px; }
+.ornement span { flex: 1; height: 1px; background: linear-gradient(90deg, transparent, var(--laiton), transparent); }
+
+/* ---------- Champs : cuir sombre ---------- */
+input, textarea {
+  background: linear-gradient(180deg, #1a100a, #22150c);
+  border: 1px solid #6b4a24; border-radius: 4px;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, .6);
+  color: var(--texte);
+}
+input::placeholder, textarea::placeholder { color: #8a7352; font-style: italic; }
+input:focus, textarea:focus { border-color: var(--laiton-clair); box-shadow: inset 0 2px 6px rgba(0, 0, 0, .6), 0 0 0 3px rgba(241, 207, 122, .2), 0 0 18px rgba(255, 170, 70, .25); }
+
+/* ---------- Boutons : bois, laiton et cire ---------- */
+button {
+  border-radius: 4px; border: 1px solid #6b4a24;
+  background: linear-gradient(180deg, #4a2f19, #2e1c0e);
+  color: var(--texte); font-family: var(--police-ui); font-weight: 700;
+  box-shadow: inset 0 1px 0 rgba(255, 220, 160, .15), 0 2px 0 #0c0704;
+}
+button:hover:not(:disabled) { background: linear-gradient(180deg, #5c3b1f, #3a2412); border-color: var(--laiton); }
+.bouton-principal {
+  background: radial-gradient(circle at 50% 30%, var(--cire-claire), var(--cire) 70%, #5c0f0f);
+  border: 1px solid #3d0808; color: #fbe9c8; text-shadow: 0 1px 0 #3d0808;
+  box-shadow: inset 0 1px 0 rgba(255, 200, 180, .3), inset 0 -2px 0 rgba(0, 0, 0, .3), 0 0 0 2px rgba(201, 151, 63, .5), 0 6px 18px rgba(142, 28, 28, .45);
+  font-family: 'Cinzel', serif; letter-spacing: .05em;
+}
+.bouton-principal:hover:not(:disabled) { background: radial-gradient(circle at 50% 30%, #c84436, #9d2020 70%, #6b1212); box-shadow: inset 0 1px 0 rgba(255, 200, 180, .3), 0 0 0 2px var(--laiton-clair), 0 8px 26px rgba(181, 51, 42, .6); }
+.pilule { border-radius: 4px; font-family: 'Cinzel', serif; }
+
+/* ---------- Connexion : panneau d'affichage de la taverne ---------- */
+.panneau-connexion { padding: clamp(1.2rem, 3vw, 2rem); }
+.champ { color: var(--laiton-clair); font-family: 'Cinzel', serif; letter-spacing: .06em; }
+.segment { border-radius: 4px; background: #160d07; border-color: #6b4a24; }
+.segment span { border-radius: 3px; font-family: 'Cinzel', serif; }
+.segment input:checked + span { background: linear-gradient(180deg, #6b4520, #4a2d14); color: var(--laiton-clair); box-shadow: inset 0 0 0 1px var(--laiton); }
+legend { font-family: var(--police-medievale); font-size: 1.25rem; color: var(--laiton-clair); }
+legend small { font-family: var(--police-ui); color: var(--texte-doux); font-size: .85rem; }
+
+/* Les classes sont des avis de recrutement cloués au mur */
+.classe-carte {
+  background: var(--papier); color: var(--encre);
+  border: 0; border-radius: 3px; padding: 1.3rem 1rem 1rem;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, .55), inset 0 0 30px rgba(120, 70, 20, .3);
+  transform: rotate(calc((var(--i) - 2.5) * .6deg));
+}
+.classe-carte::before {
+  content: ''; position: absolute; top: 7px; left: 50%; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #d9d4cc, #5a5148 60%, #2a2520);
+  box-shadow: 0 2px 3px rgba(0, 0, 0, .6);
+}
+.classe-carte:hover { transform: rotate(0) translateY(-5px) scale(1.02); box-shadow: 0 16px 34px rgba(0, 0, 0, .6), 0 0 0 2px var(--c), inset 0 0 30px rgba(120, 70, 20, .3); }
+.classe-carte:has(input:checked) { transform: rotate(0) scale(1.02); box-shadow: 0 0 0 3px var(--c), 0 16px 40px color-mix(in srgb, var(--c) 40%, transparent), inset 0 0 30px rgba(120, 70, 20, .3); }
+/* Sceau de cire sur la classe choisie */
+.classe-carte:has(input:checked)::after {
+  content: '✓'; width: 2.2rem; height: 2.2rem; top: .5rem; right: .5rem; font-size: 1rem;
+  background: radial-gradient(circle at 40% 35%, var(--cire-claire), var(--cire) 65%, #4a0b0b); color: #f6d9a8;
+  box-shadow: 0 0 0 3px rgba(142, 28, 28, .35), 0 3px 6px rgba(0, 0, 0, .5);
+}
+.classe-icone { background: color-mix(in srgb, var(--c) 22%, rgba(255, 255, 255, .3)); border: 1px solid color-mix(in srgb, var(--c) 50%, #6b4a24); border-radius: 50%; }
+.classe-nom { font-family: var(--police-medievale); font-size: 1.3rem; color: var(--encre); }
+.classe-pv, .classe-carte p, .mini-stats span { color: #5b432a; }
+.mini-stats b { color: var(--encre); font-family: 'Cinzel', serif; }
+.mini-stats { border-top: 1px dashed rgba(90, 60, 30, .4); padding-top: .5rem; }
+.classe-carte.prise { filter: grayscale(.9) brightness(.6); }
+.badge-prise { background: var(--cire); color: #f6d9a8; font-family: 'Cinzel', serif; border-radius: 3px; transform: rotate(8deg); }
+
+/* ---------- Barre du haut : poutre de la taverne ---------- */
+.barre-haut { border-radius: 4px; }
+.etat-connexion { background: #ffb347; box-shadow: 0 0 6px #ff9a2e, 0 0 14px #ff6a00; animation: flamme 2.5s infinite; }
+
+/* Progression : médaillons en laiton numérotés en chiffres romains */
+.frise { gap: 0; align-items: center; justify-content: space-between; max-width: 420px; width: 100%; position: relative; }
+.frise::before { content: ''; position: absolute; left: 1rem; right: 1rem; top: 50%; height: 2px; margin-top: -1px; background: linear-gradient(90deg, var(--laiton), #5b3a1c); }
+.frise li {
+  flex: none; width: 2rem; height: 2rem; border-radius: 50%; overflow: visible;
+  display: grid; place-items: center; font-family: 'Cinzel', serif; font-size: .7rem; font-weight: 800; color: #8a7352;
+  background: radial-gradient(circle at 40% 35%, #3a2614, #1a0f07); border: 2px solid #5b3a1c;
+}
+.frise li.fait { color: #2a1608; background: radial-gradient(circle at 40% 35%, var(--laiton-clair), var(--laiton) 60%, #7a4f1c); border-color: #7a4f1c; }
+.frise li.actuel { color: #fbe9c8; background: radial-gradient(circle at 40% 35%, var(--cire-claire), var(--cire) 70%); border-color: var(--laiton-clair); box-shadow: 0 0 14px rgba(255, 120, 40, .7); }
+.frise li.actuel::after { content: none; }
+
+/* ---------- Récit : vrai parchemin ---------- */
+.parchemin {
+  background: var(--papier); border-radius: 2px;
+  box-shadow: inset 0 0 50px rgba(120, 70, 20, .45), 0 10px 26px rgba(0, 0, 0, .55);
+}
+.parchemin::before, .parchemin::after {
+  content: ''; position: absolute; left: -6px; right: -6px; height: 14px; border-radius: 7px;
+  background: linear-gradient(180deg, #8a5a2b, #4a2d14 60%, #2e1c0e); box-shadow: 0 3px 6px rgba(0, 0, 0, .5);
+}
+.parchemin::before { top: -7px; }
+.parchemin::after { bottom: -7px; }
+.intro::first-letter { font-family: var(--police-deco); color: var(--cire); font-size: 3.4rem; text-shadow: 1px 1px 0 rgba(201, 151, 63, .6); }
+.bouton-lecture { font-family: 'Cinzel', serif; background: rgba(90, 50, 20, .12); }
+
+.objectifs li { background: rgba(0, 0, 0, .25); border-color: rgba(201, 151, 63, .25); border-radius: 3px; }
+.objectifs li::before { content: '⚔'; color: var(--laiton); }
+.onglets { border-radius: 4px; background: #160d07; border: 1px solid #5b3a1c; }
+.onglet { border-radius: 3px; font-family: 'Cinzel', serif; box-shadow: none; background: transparent; border: 0; }
+.onglet.actif { background: linear-gradient(180deg, #6b4520, #4a2d14); color: var(--laiton-clair); }
+
+.pnj-carte, .rencontre, .moments li { border-radius: 3px; background: rgba(0, 0, 0, .25); }
+.pnj-avatar { font-family: var(--police-deco); background: radial-gradient(circle at 40% 35%, #6b4fc4, #3a2680); border: 2px solid var(--laiton); }
+.rencontre { background: rgba(142, 28, 28, .12); border-color: rgba(181, 51, 42, .4); }
+.version.actif b { background: var(--cire); }
+.recompense { background: rgba(201, 151, 63, .12); border-color: var(--laiton); border-radius: 3px; }
+
+/* ---------- Chroniques (journal) ---------- */
+.journal { background: rgba(0, 0, 0, .28); border-radius: 3px; padding: .6rem; box-shadow: inset 0 2px 12px rgba(0, 0, 0, .7); border: 1px solid #3a2414; }
+.filtre { border-radius: 3px; font-family: 'Cinzel', serif; font-size: .72rem; }
+.filtre.actif { background: linear-gradient(180deg, #6b4520, #4a2d14); color: var(--laiton-clair); border-color: var(--laiton); }
+.e-systeme { font-style: italic; background: transparent; color: var(--texte-doux); border-radius: 0; }
+.e-systeme::before, .e-systeme::after { content: ' ~ '; color: var(--laiton); }
+.e-systeme.chapitre { font-family: var(--police-medievale); font-style: normal; background: rgba(142, 28, 28, .25); border: 1px solid rgba(201, 151, 63, .4); border-radius: 3px; }
+
+/* Les messages sont des bouts de parchemin */
+.bulle { background: var(--papier); color: var(--encre); border: 0; border-radius: 2px 8px 8px 2px; box-shadow: 0 3px 8px rgba(0, 0, 0, .5), inset 0 0 18px rgba(120, 70, 20, .25); font-family: var(--police-recit); font-size: 1.05rem; }
+.moi .bulle { border-radius: 8px 2px 2px 8px; background: radial-gradient(circle at 20% 10%, rgba(255, 255, 255, .4), transparent 40%), linear-gradient(160deg, #f0dcb4, #d2b37a); }
+.bulle .qui { font-family: 'Cinzel', serif; font-size: .74rem; color: color-mix(in srgb, var(--c) 70%, #2a1608); }
+.bulle .heure { color: #7a6040; }
+.mj .bulle { background: radial-gradient(circle at 20% 10%, rgba(255, 255, 255, .3), transparent 40%), linear-gradient(160deg, #e2d4f0, #b9a2d9); }
+.avatar { box-shadow: 0 0 0 2px #2a1608, 0 2px 6px rgba(0, 0, 0, .6); }
+
+/* Jets : dés en os gravé */
+.e-jet { background: rgba(0, 0, 0, .35); border-color: #4a2f19; border-radius: 3px; }
+.e-jet .resultat, .de-anime {
+  background: radial-gradient(circle at 35% 30%, #fffaf0, #e8dcc4 50%, #b8a684);
+  color: #3a1f0d; text-shadow: 0 1px 0 rgba(255, 255, 255, .6);
+}
+.e-jet.critique .resultat { background: radial-gradient(circle at 35% 30%, #fff6c8, var(--laiton-clair) 50%, #9a6b22); }
+.e-jet.echec .resultat { background: radial-gradient(circle at 35% 30%, #e86a5c, var(--cire) 60%, #4a0b0b); color: #fbe9c8; text-shadow: none; }
+.etiquette { border-radius: 3px; font-family: 'Cinzel', serif; }
+.etiquette.crit { background: var(--laiton-clair); color: #2a1608; }
+.etiquette.rate { background: var(--cire); }
+
+.bouton-de { background: radial-gradient(circle at 50% 35%, #4a2f19, #24160b); color: var(--laiton-clair); }
+.bouton-de svg { color: var(--laiton); opacity: .55; }
+.bouton-de:hover svg { opacity: .9; }
+.stepper { border-radius: 4px; background: #160d07; border-color: #6b4a24; }
+.stepper button { box-shadow: none; background: transparent; border: 0; }
+.interrupteur input { background: #3a2414; border-radius: 999px; }
+.interrupteur input:checked { background: #5b3fa8; }
+
+/* ---------- La compagnie ---------- */
+.membre { background: rgba(0, 0, 0, .3); border-color: #4a2f19; border-radius: 3px; }
+.membre.moi { box-shadow: inset 0 0 0 1px var(--laiton); }
+.membre-nom span { font-family: 'Cinzel', serif; }
+.barre-pv { border-radius: 2px; border: 1px solid #5b3a1c; background: #120a05; height: 12px; }
+.barre-pv span { border-radius: 0; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3); }
+.pv-boutons button { border-radius: 3px; }
+
+/* ---------- Fiche ---------- */
+.stat { background: radial-gradient(circle at 50% 30%, #3a2414, #1a0f07); border: 1px solid #6b4a24; border-radius: 4px; }
+.stat .mod { font-family: 'Cinzel', serif; color: var(--laiton-clair); }
+.accroche { background: var(--papier); color: var(--encre); border-left: 4px solid var(--cire); border-radius: 2px; box-shadow: inset 0 0 20px rgba(120, 70, 20, .3); }
+.puces li { border-radius: 3px; background: rgba(0, 0, 0, .3); border-color: #5b3a1c; }
+
+/* ---------- Overlays ---------- */
+.scene-des { background: radial-gradient(circle, rgba(60, 30, 10, .35), rgba(0, 0, 0, .85)); }
+.de-anime { filter: drop-shadow(0 20px 40px rgba(0, 0, 0, .8)) drop-shadow(0 0 30px rgba(255, 170, 70, .35)); }
+.de-legende { font-family: var(--police-medievale); color: var(--laiton-clair); }
+.carte-chapitre { background: radial-gradient(circle, rgba(40, 20, 8, .9), rgba(0, 0, 0, .97)); }
+.carte-chapitre p { font-family: 'Cinzel', serif; color: var(--laiton); }
+.carte-chapitre h2 { color: var(--laiton-clair); text-shadow: 0 0 30px rgba(255, 150, 50, .5), 0 3px 0 #000; }
+.carte-chapitre h2::after { content: '❦'; display: block; font-size: .5em; color: var(--laiton); margin-top: .5rem; }
+
+/* Notifications : petits mots scellés à la cire */
+.toast { background: var(--papier); color: var(--encre); border: 0; border-radius: 2px; font-family: var(--police-recit); font-size: 1.02rem; box-shadow: 0 8px 22px rgba(0, 0, 0, .6), inset 0 0 20px rgba(120, 70, 20, .3); padding-left: .6rem; }
+.toast > span:first-child { flex: none; width: 2rem; height: 2rem; display: grid; place-items: center; border-radius: 50%; background: radial-gradient(circle at 40% 35%, var(--cire-claire), var(--cire) 65%, #4a0b0b); box-shadow: 0 2px 4px rgba(0, 0, 0, .5); }
+
+.nav-mobile button.actif { background: linear-gradient(180deg, #6b4520, #4a2d14); color: var(--laiton-clair); }
+.nav-mobile button { box-shadow: none; }
+
+.journal::-webkit-scrollbar-thumb, .carte-histoire::-webkit-scrollbar-thumb { background: #5b3a1c; }
+
+@keyframes flamme { 0%, 100% { opacity: 1; transform: scale(1); } 30% { opacity: .75; transform: scale(.85); } 60% { opacity: .95; transform: scale(1.1); } }
+@media (max-width: 760px) {
+  .frise li { width: 1.7rem; height: 1.7rem; }
+  .frise { max-width: none; }
+}
+.barre-haut > * { min-width: 0; }
+.pilule { max-width: 11rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

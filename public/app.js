@@ -36,6 +36,7 @@ function el(tag, attrs = {}, ...enfants) {
 
 const modificateur = (valeur) => Math.floor((valeur - 10) / 2);
 const signe = (m) => (m >= 0 ? `+${m}` : `${m}`);
+const romain = (n) => ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'][n] || String(n);
 const heure = (ts) => new Date(ts).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 const avatar = (j, extra = '') => el('span', { class: `avatar ${extra}`, style: { '--c': couleur(j) }, 'aria-hidden': 'true' }, icone(j));
 
@@ -277,7 +278,7 @@ function majEtat(nouvelEtat) {
 
 function afficherChapitre() {
   const ch = CAMPAGNE.chapitres[etat.chapitre];
-  $('chapitre-numero').textContent = `Chapitre ${ch.numero} sur ${CAMPAGNE.chapitres.length}`;
+  $('chapitre-numero').textContent = `Chapitre ${romain(ch.numero)} · sur ${romain(CAMPAGNE.chapitres.length)}`;
   $('chapitre-titre').textContent = ch.titre;
   $('chapitre-intro').textContent = ch.intro;
   $('chapitre-objectifs').replaceChildren(...ch.objectifs.map((o) => el('li', {}, o)));
@@ -285,13 +286,13 @@ function afficherChapitre() {
   $('chapitre-prec').disabled = etat.chapitre === 0;
   $('chapitre-suiv').disabled = etat.chapitre === CAMPAGNE.chapitres.length - 1;
   $('frise-chapitres').replaceChildren(...CAMPAGNE.chapitres.map((c, i) =>
-    el('li', { class: i === etat.chapitre ? 'actuel' : i < etat.chapitre ? 'fait' : '', title: `Chapitre ${c.numero} : ${c.titre}` })));
+    el('li', { class: i === etat.chapitre ? 'actuel' : i < etat.chapitre ? 'fait' : '', title: `Chapitre ${c.numero} : ${c.titre}` }, romain(c.numero))));
   if (moi.role === 'mj') afficherNotesMj(ch);
 }
 
 function carteChapitre() {
   const ch = CAMPAGNE.chapitres[etat.chapitre];
-  $('carte-chapitre-numero').textContent = `Chapitre ${ch.numero}`;
+  $('carte-chapitre-numero').textContent = `Chapitre ${romain(ch.numero)}`;
   $('carte-chapitre-titre').textContent = ch.titre;
   const carte = $('carte-chapitre');
   carte.classList.remove('cache');
