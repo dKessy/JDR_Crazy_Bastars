@@ -157,7 +157,7 @@ io.on('connection', (socket) => {
       const resultat = lancer(donnees.expression);
       const secret = joueur.role === 'mj' && !!donnees.secret;
       ajouterJournal(partie, {
-        type: 'jet', auteur: joueur.nom, classe: joueur.classe, secret,
+        type: 'jet', auteur: joueur.nom, auteurId: joueur.id, classe: joueur.classe, role: joueur.role, secret,
         raison: nettoyer(donnees.raison, 60), ...resultat
       });
       repondre({ ok: true });
@@ -170,7 +170,7 @@ io.on('connection', (socket) => {
     const { partie, joueur } = contexte();
     const texte = nettoyer(donnees.texte, 500);
     if (!joueur || !texte) return;
-    ajouterJournal(partie, { type: 'message', auteur: joueur.nom, classe: joueur.classe, role: joueur.role, texte });
+    ajouterJournal(partie, { type: 'message', auteur: joueur.nom, auteurId: joueur.id, classe: joueur.classe, role: joueur.role, texte });
   });
 
   socket.on('chapitre', (donnees = {}) => {

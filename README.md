@@ -10,6 +10,11 @@ Site pour jouer une campagne de jeu de rôle **médiéval fantastique** (style D
 - 🎲 **Lanceur de dés** tiré sur le serveur (anti-triche) : d4 à d100, expressions comme `2d6+1d4+3`, critiques/échecs sur d20, **jets secrets** pour le MJ.
 - 💬 **Journal partagé** : jets, messages et événements en temps réel.
 - ❤️ **Fiche de personnage** : stats, bouton de jet de caractéristique, capacités, équipement, PV, notes perso.
+- ✨ **Interface moderne et animée** : dés qui roulent à l'écran (effets spéciaux sur critique / échec), titre de chapitre façon cinéma, notifications, sons générés, braises animées en fond.
+- 🔗 **Lien d'invitation** à copier (`/?partie=CODE`) et génération de code aléatoire.
+- 💬 **Chat en bulles** avec avatars colorés par classe, filtres (Tout / Jets / Messages) et commande `/r 2d6+3` pour lancer des dés depuis le chat.
+- 🔊 **Lecture à voix haute** du récit de chaque chapitre (synthèse vocale du navigateur).
+- 📱 **Version mobile** avec barre de navigation en bas (Histoire / Table / Groupe).
 - 🔄 **Reconnexion automatique** et sauvegarde de la partie dans `data/rooms.json`.
 
 ## Lancer le site
