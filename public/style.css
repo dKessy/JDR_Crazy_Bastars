@@ -186,3 +186,23 @@ fieldset { border: 1px solid var(--bord); border-radius: var(--rayon); padding: 
 .evenement .choix button.choix-classe { border-left: 4px solid var(--or); }
 .evenement .choix button:disabled { opacity: .45; }
 .fin-revelee ul { padding-left: 1.2rem; margin: .3rem 0; }
+
+/* ---------- Sons ---------- */
+.barre-droite { display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; }
+.reglages-son { position: relative; }
+.reglages-son summary { list-style: none; cursor: pointer; font-size: 1.4rem; padding: .1rem .4rem; border: 1px solid var(--bord); border-radius: 6px; }
+.reglages-son summary::-webkit-details-marker { display: none; }
+.panneau-son {
+  position: absolute; right: 0; top: 2.6rem; z-index: 10; width: 230px; display: grid; gap: .5rem;
+  background: var(--fond-2); border: 1px solid var(--bord); border-radius: var(--rayon); padding: .8rem;
+  box-shadow: 0 6px 20px rgba(0,0,0,.5);
+}
+.panneau-son label { display: grid; gap: .2rem; }
+.panneau-son .ligne-son { display: flex; gap: .4rem; align-items: center; }
+.panneau-son input[type=checkbox] { width: auto; }
+.panneau-son input[type=range] { padding: 0; accent-color: var(--or); }
+.son-info { font-size: .85rem; opacity: .8; margin: .2rem 0; }
+.choix-ambiance { display: grid; gap: .3rem; margin-bottom: .5rem; }
+.choix-ambiance select { font: inherit; padding: .35rem; border-radius: 6px; background: #fffaf0; color: var(--encre); border: 1px solid var(--bord); }
+.boutons-sons { display: grid; grid-template-columns: repeat(auto-fill, minmax(105px, 1fr)); gap: .3rem; }
+.boutons-sons button { font-family: 'EB Garamond', serif; font-size: .95rem; padding: .3rem; }

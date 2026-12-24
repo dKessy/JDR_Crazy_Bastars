@@ -9,6 +9,7 @@ const { Server } = require('socket.io');
 const { CLASSES, CAMPAGNE } = require('./data/campaign');
 const { lancer } = require('./dice');
 const scenario = require('./scenario');
+const SONS = require('./data/sons');
 
 const PORT = process.env.PORT || 3000;
 const FICHIER_SAUVEGARDE = process.env.JDR_SAUVEGARDE || path.join(__dirname, 'data', 'rooms.json');
@@ -20,7 +21,7 @@ const server = http.createServer(app);
 const io = new Server(server);
 
 app.use(express.static(path.join(__dirname, 'public')));
-app.get('/api/campagne', (_req, res) => res.json({ campagne: CAMPAGNE, classes: CLASSES }));
+app.get('/api/campagne', (_req, res) => res.json({ campagne: CAMPAGNE, classes: CLASSES, sons: SONS }));
 
 // ---------- État des parties (sauvegardé dans data/rooms.json) ----------
 let parties = {};
@@ -56,6 +57,7 @@ function obtenirPartie(code) {
   p.evenementsResolus ??= [];
   p.evenementActif ??= null;
   p.fin ??= null;
+  p.ambiance ??= 'auto';
   return p;
 }
 
@@ -77,6 +79,7 @@ function etatPublic(partie) {
       .map((e) => e.id),
     finSuggeree: scenario.finSuggeree(CAMPAGNE.fins, partie.drapeaux)?.id || null,
     fin: partie.fin,
+    ambiance: partie.ambiance,
     epilogues: partie.epilogues || []
   };
 }
@@ -287,6 +290,24 @@ io.on('connection', (socket) => {
     partie.epilogues = scenario.epiloguesApplicables(CAMPAGNE.epilogues, partie.drapeaux);
     ajouterJournal(partie, { type: 'fin', titre: fin.titre, texte: fin.texte, epilogues: partie.epilogues });
     diffuserEtat(partie);
+  });
+
+  // ---------- Sons ----------
+  // Le MJ choisit l'ambiance : « auto » (selon le chapitre), une ambiance précise ou « aucune ».
+  socket.on('ambiance', (donnees = {}) => {
+    const { partie, joueur } = contexte();
+    if (!joueur || joueur.role !== 'mj') return;
+    const nom = String(donnees.nom || '');
+    if (nom !== 'auto' && nom !== 'aucune' && !SONS.AMBIANCES[nom]) return;
+    partie.ambiance = nom;
+    diffuserEtat(partie);
+  });
+
+  // Le MJ déclenche un bruitage chez tout le monde.
+  socket.on('son', (donnees = {}) => {
+    const { partie, joueur } = contexte();
+    if (!joueur || joueur.role !== 'mj' || !SONS.EFFETS[donnees.nom]) return;
+    io.to(partie.code).emit('son', { nom: donnees.nom });
   });
 
   socket.on('pv', (donnees = {}) => {

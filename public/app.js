@@ -4,6 +4,7 @@ const $ = (id) => document.getElementById(id);
 
 let CAMPAGNE = null;
 let CLASSES = {};
+let SONS = { EFFETS: {}, AMBIANCES: {}, AMBIANCE_PAR_CHAPITRE: {} };
 let moi = null;     // { joueurId, code, nom, role }
 let etat = null;    // état public de la partie
 
@@ -28,7 +29,8 @@ const signe = (m) => (m >= 0 ? `+${m}` : `${m}`);
 // ---------- Chargement initial ----------
 async function init() {
   const r = await fetch('/api/campagne');
-  ({ campagne: CAMPAGNE, classes: CLASSES } = await r.json());
+  ({ campagne: CAMPAGNE, classes: CLASSES, sons: SONS } = await r.json());
+  initSons();
   $('titre-campagne').textContent = CAMPAGNE.titre;
   $('pitch-campagne').textContent = CAMPAGNE.pitch;
   afficherClasses([]);
@@ -113,7 +115,8 @@ socket.on('connect', () => {
 });
 
 socket.on('etat', majEtat);
-socket.on('journal', ajouterAuJournal);
+socket.on('journal', (e) => { ajouterAuJournal(e); sonPourEntree(e); });
+socket.on('son', ({ nom }) => Sons.jouer(nom));
 
 // ---------- Rendu ----------
 function majEtat(nouvelEtat) {
@@ -124,6 +127,7 @@ function majEtat(nouvelEtat) {
   $('zone-mj-scenes').classList.toggle('cache', !estMj);
   $('label-secret').classList.toggle('cache', !estMj);
   afficherChapitre();
+  majSons();
   afficherEvenements();
   afficherGroupe();
   afficherFiche();
@@ -376,5 +380,99 @@ $('form-message').addEventListener('submit', (ev) => {
   socket.emit('message', { texte });
   $('champ-message').value = '';
 });
+
+// ---------- Sons ----------
+const SON_CLASSE = { guerrier: 'epee', rodeur: 'arc', mage: 'magie', clerc: 'soin', voleur: 'furtif', barde: 'luth' };
+// Mots du texte d'une action → bruitage.
+const MOTS_ACTION = [
+  [/flèche|tirer|viser|\barc\b/i, 'arc'],
+  [/chant|chanson|ballade|luth/i, 'luth'],
+  [/soign|prière|guéri|béni|purifi|déesse|confession/i, 'soin'],
+  [/rituel|magie|bannir|dissiper|rune|runes|grimoire|sortilège/i, 'magie'],
+  [/voler|poches|crochet|cacher|fouiller|piéger|approcher|sans être vu/i, 'furtif'],
+  [/combat|abattre|duel|lame|épée|attaquer|frapper|bras de fer|intercepter|défendre|tenir|retenir|menacer|forcer|se jeter/i, 'epee'],
+  [/porte/i, 'porte'],
+  [/foule|peuple/i, 'foule']
+];
+// Créatures et éléments cités dans un événement → bruitage.
+const MOTS_CREATURES = [
+  [/vharzul|démon/i, 'rugissement'],
+  [/loup/i, 'loup'],
+  [/spectre/i, 'spectre'],
+  [/rat-garou|\brats?\b/i, 'creature'],
+  [/orage|tonnerre/i, 'tonnerre']
+];
+const sonDuTexte = (texte, liste) => liste.find(([re]) => re.test(texte || ''))?.[1];
+
+function sonPourEntree(e) {
+  if (e.type === 'jet') {
+    Sons.jouer('de');
+    if (e.special) Sons.jouer(e.special === 'critique' ? 'critique' : 'echec', 700);
+  } else if (e.type === 'evenement') {
+    Sons.jouer('evenement');
+    const creature = sonDuTexte(`${e.titre} ${e.texte}`, MOTS_CREATURES);
+    if (creature) Sons.jouer(creature, 900);
+  } else if (e.type === 'consequence') {
+    const acteur = etat?.joueurs.find((j) => j.nom === e.auteur);
+    const sonAction = sonDuTexte(e.choix, MOTS_ACTION) || SON_CLASSE[e.classe || acteur?.classe];
+    let t = 0;
+    if (e.jet) { Sons.jouer('de'); t = 750; }
+    if (e.reussite === false) {
+      Sons.jouer('degats', t);
+      if (e.jet?.naturel === 1) Sons.jouer('echec', t + 400);
+    } else {
+      if (sonAction) Sons.jouer(sonAction, t);
+      if (e.jet?.naturel === 20) Sons.jouer('critique', t + 500);
+      const creature = sonDuTexte(e.texte, MOTS_CREATURES);
+      if (creature) Sons.jouer(creature, t + 600);
+    }
+    if ((e.pv || 0) + (e.pvGroupe || 0) < 0 && e.reussite !== false) Sons.jouer('degats', t + 300);
+    if ((e.pv || 0) + (e.pvGroupe || 0) > 0) Sons.jouer('soin', t + 300);
+  } else if (e.type === 'fin') {
+    Sons.jouer('fin');
+  } else if (e.type === 'systeme') {
+    if (e.texte.startsWith('📜')) Sons.jouer('chapitre');
+    else if (e.texte.includes('rejoint la partie')) Sons.jouer('rejoindre');
+  } else if (e.type === 'message') {
+    Sons.jouer('message');
+  }
+}
+
+function ambianceVoulue() {
+  if (!etat || etat.ambiance === 'aucune') return null;
+  if (etat.ambiance && etat.ambiance !== 'auto') return etat.ambiance;
+  return SONS.AMBIANCE_PAR_CHAPITRE[CAMPAGNE.chapitres[etat.chapitre].numero] || null;
+}
+
+function majSons() {
+  const nom = ambianceVoulue();
+  Sons.ambiance(nom);
+  $('son-info').textContent = nom ? `Ambiance : ${SONS.AMBIANCES[nom]}` : 'Pas d\'ambiance';
+  const estMj = moi.role === 'mj';
+  $('table-sons').classList.toggle('cache', !estMj);
+  if (estMj && document.activeElement !== $('choix-ambiance')) $('choix-ambiance').value = etat.ambiance || 'auto';
+}
+
+function initSons() {
+  const r = Sons.reglages();
+  $('son-muet').checked = r.muet;
+  $('son-effets').value = r.effets;
+  $('son-ambiance').value = r.ambiance;
+  const icone = () => { $('icone-son').textContent = Sons.reglages().muet ? '🔇' : '🔊'; };
+  icone();
+  $('son-muet').addEventListener('change', (ev) => { Sons.regler({ muet: ev.target.checked }); icone(); });
+  $('son-effets').addEventListener('input', (ev) => Sons.regler({ effets: Number(ev.target.value) }));
+  $('son-effets').addEventListener('change', () => Sons.jouer('epee'));
+  $('son-ambiance').addEventListener('input', (ev) => Sons.regler({ ambiance: Number(ev.target.value) }));
+
+  // Table du MJ
+  $('choix-ambiance').replaceChildren(
+    el('option', { value: 'auto' }, '🔁 Auto (selon le chapitre)'),
+    ...Object.entries(SONS.AMBIANCES).map(([k, v]) => el('option', { value: k }, v)),
+    el('option', { value: 'aucune' }, '🔇 Silence'));
+  $('choix-ambiance').addEventListener('change', (ev) => socket.emit('ambiance', { nom: ev.target.value }));
+  $('boutons-sons').replaceChildren(...Object.entries(SONS.EFFETS).map(([k, v]) =>
+    el('button', { type: 'button', onclick: () => socket.emit('son', { nom: k }) }, v)));
+}
 
 init();

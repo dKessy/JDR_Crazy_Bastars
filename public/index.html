@@ -46,7 +46,18 @@
   <main id="ecran-table" class="ecran cache">
     <header class="barre-haut">
       <h1>Crazy Bastards</h1>
-      <span id="info-partie"></span>
+      <div class="barre-droite">
+        <span id="info-partie"></span>
+        <details class="reglages-son" id="reglages-son">
+          <summary id="icone-son" title="Réglages du son">🔊</summary>
+          <div class="panneau-son">
+            <label class="ligne-son"><input type="checkbox" id="son-muet"> Couper le son</label>
+            <label>Bruitages <input type="range" id="son-effets" min="0" max="1" step="0.05"></label>
+            <label>Ambiance <input type="range" id="son-ambiance" min="0" max="1" step="0.05"></label>
+            <p id="son-info" class="son-info"></p>
+          </div>
+        </details>
+      </div>
     </header>
 
     <div class="table">
@@ -123,12 +134,21 @@
           <h2>Le groupe</h2>
           <ul id="liste-groupe" class="groupe"></ul>
         </div>
+        <div class="carte cache" id="table-sons">
+          <h2>Ambiance et bruitages <small>(MJ)</small></h2>
+          <label class="choix-ambiance">Ambiance pour toute la table
+            <select id="choix-ambiance"></select>
+          </label>
+          <p class="son-info">Bruitages (joués chez tout le monde) :</p>
+          <div id="boutons-sons" class="boutons-sons"></div>
+        </div>
         <div class="carte parchemin" id="ma-fiche"></div>
       </section>
     </div>
   </main>
 
   <script src="/socket.io/socket.io.js"></script>
+  <script src="sons.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

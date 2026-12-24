@@ -85,6 +85,20 @@ test('événement : déclenché par le MJ, choisi par un joueur, conséquences a
   assert.equal(parties.EVT.evenementActif, null);
   assert.ok(parties.EVT.journal.some((x) => x.type === 'consequence'));
 
+  // Sons : seul le MJ choisit l'ambiance et déclenche les bruitages
+  j.emit('ambiance', { nom: 'taverne' });
+  await new Promise((r) => setTimeout(r, 100));
+  assert.equal(parties.EVT.ambiance, 'auto');
+  mj.emit('ambiance', { nom: 'inconnue' });
+  mj.emit('ambiance', { nom: 'taverne' });
+  await new Promise((r) => setTimeout(r, 100));
+  assert.equal(parties.EVT.ambiance, 'taverne');
+  const sonRecu = new Promise((r) => j.once('son', r));
+  j.emit('son', { nom: 'loup' });       // ignoré : pas le MJ
+  mj.emit('son', { nom: 'pas-un-son' }); // ignoré : inconnu
+  mj.emit('son', { nom: 'epee' });
+  assert.equal((await sonRecu).nom, 'epee');
+
   mj.emit('reveler-fin', { id: 'republique' });
   await new Promise((r) => setTimeout(r, 100));
   assert.equal(parties.EVT.fin, 'republique');

@@ -15,6 +15,12 @@ Site pour jouer une campagne de jeu de rôle **médiéval fantastique** (style D
   reviennent plus tard dans l'histoire : nouveaux choix, alliés qui arrivent au combat final, textes qui changent.
 - 🏁 **10 fins alternatives + 1 fin d'échec**, calculées selon les choix faits pendant la campagne,
   suivies d'un **épilogue** qui raconte ce que sont devenus les PNJ et les héros selon leurs actes.
+- 🔊 **Sons et ambiances** générés par le navigateur (aucun fichier, aucun problème de droits) :
+  8 ambiances en boucle (pluie, taverne, égouts, bal, forêt, profondeurs, cathédrale, bataille), choisies
+  automatiquement selon le chapitre ou par le MJ, et plus de 20 bruitages joués automatiquement
+  (dés, critiques, armes, magie, soins, créatures citées dans l'histoire…). Le MJ a une table de bruitages
+  qu'il déclenche chez tout le monde ; chaque joueur règle son volume. On peut remplacer n'importe quel son
+  par un vrai fichier libre de droits : voir `public/sons/LISEZMOI.md`.
 - 🎲 **Lanceur de dés** tiré sur le serveur (anti-triche) : d4 à d100, expressions comme `2d6+1d4+3`, critiques/échecs sur d20, **jets secrets** pour le MJ.
 - 💬 **Journal partagé** : jets, messages et événements en temps réel.
 - ❤️ **Fiche de personnage** : stats, bouton de jet de caractéristique, capacités, équipement, PV, notes perso.
@@ -44,6 +50,8 @@ npm test
 | `data/evenements.js` | **Événements, choix, conséquences et fins** (explications en haut du fichier) |
 | `scenario.js` | Moteur des embranchements (conditions, jets, conséquences) |
 | `public/` | Le site (HTML, CSS, JS) |
+| `public/sons.js` | Moteur sonore (bruitages et ambiances générés) |
+| `data/sons.js` | Liste des bruitages et ambiances, ambiance par chapitre |
 | `idees_campagnes.md` | Banque d'idées de campagnes |
 
 ## Pistes pour la suite
