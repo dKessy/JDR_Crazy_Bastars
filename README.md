@@ -6,11 +6,11 @@ Site pour jouer une campagne de jeu de rôle **médiéval fantastique** (style D
 ## Fonctionnalités (fondations)
 - 🏰 **Parties par code** : tout le monde entre le même code (ex. `BASTARDS`) pour être à la même table.
 - 🧙 **6 classes uniques** : Guerrier, Mage, Voleur, Clerc, Rôdeur, Barde (une classe ne peut être prise qu'une fois).
-- 📜 **Campagne en 7 chapitres** : *Les Cendres de la Couronne*. Le MJ fait avancer les chapitres, tout le monde voit l'intro et les objectifs.
+- 📜 **Campagne en 6 chapitres** : *Les Cendres de la Couronne* (niveau 1 → 6, pour 4 à 6 joueurs). Le MJ fait avancer les chapitres ; les joueurs voient l'intro et les objectifs, le MJ voit en plus les scènes, PNJ, combats adaptés au nombre de joueurs, moments forts par classe et récompenses. Chaque joueur a une accroche personnelle liée à sa classe.
 - ⚡ **Événements à embranchements** : le MJ déclenche un événement, un joueur choisit une action
   (avec jet de caractéristique contre une difficulté). La réussite ou l'échec change la suite :
   nouveaux choix, événements qui apparaissent, textes qui varient, PV perdus…
-- 🏁 **8 fins alternatives + 1 fin d'échec**, calculées selon les choix faits pendant la campagne.
+- 🏁 **9 fins alternatives + 1 fin d'échec**, calculées selon les choix faits pendant la campagne.
 - 🎲 **Lanceur de dés** tiré sur le serveur (anti-triche) : d4 à d100, expressions comme `2d6+1d4+3`, critiques/échecs sur d20, **jets secrets** pour le MJ.
 - 💬 **Journal partagé** : jets, messages et événements en temps réel.
 - ❤️ **Fiche de personnage** : stats, bouton de jet de caractéristique, capacités, équipement, PV, notes perso.

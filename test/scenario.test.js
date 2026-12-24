@@ -54,8 +54,10 @@ test('les fins suivent les choix', () => {
   assert.equal(fin({ fuite: true }), 'dechire');
   assert.equal(fin({ vharzulVaincu: true }), 'republique');
   assert.equal(fin({ vharzulVaincu: true, batard: 'accepte' }), 'roi-batard');
-  assert.equal(fin({ vharzulVaincu: true, maison: 'corvan' }), 'ombre');
-  assert.equal(fin({ vharzulVaincu: true, maison: 'corvan', traitreConnu: true }), 'republique');
+  assert.equal(fin({ vharzulVaincu: true, maison: 'varrec' }), 'ombre');
+  assert.equal(fin({ vharzulVaincu: true, maison: 'varrec', varrecDemasque: true }), 'republique');
+  assert.equal(fin({ vharzulVaincu: true, maison: 'elmira' }), 'duchesse');
+  assert.equal(fin({ vharzulVaincu: true, maison: 'elmira', elmiraMorte: true }), 'republique');
   assert.equal(fin({ vharzulVaincu: true, sacrifice: true, batard: 'accepte' }), 'sacrifice');
   assert.equal(fin({ vharzulVaincu: true, secretAncien: true }), 'secret');
 });

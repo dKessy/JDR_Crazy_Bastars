@@ -47,12 +47,12 @@ async function init() {
 
 function afficherClasses(prises) {
   const grille = $('grille-classes');
-  const selection = document.querySelector('input[name=classe]:checked')?.value;
+  const choixActuel = document.querySelector('input[name=classe]:checked')?.value;
   grille.replaceChildren();
   for (const [cle, c] of Object.entries(CLASSES)) {
     const prise = prises.includes(cle);
     grille.append(el('label', { class: `classe-carte${prise ? ' prise' : ''}` },
-      el('input', { type: 'radio', name: 'classe', value: cle, disabled: prise, checked: !prise && cle === selection }),
+      el('input', { type: 'radio', name: 'classe', value: cle, disabled: prise, checked: !prise && cle === choixActuel }),
       el('strong', {}, `${c.icone} ${c.nom}`, prise ? ' (prise)' : ''),
       el('p', {}, c.description),
       el('p', {}, `PV ${c.pv} · ${Object.entries(c.stats).map(([s, v]) => `${s} ${v}`).join(' · ')}`)
@@ -135,6 +135,7 @@ function afficherChapitre() {
   $('chapitre-intro').textContent = ch.intro;
   $('chapitre-objectifs').replaceChildren(...ch.objectifs.map((o) => el('li', {}, o)));
   $('chapitre-scenes').replaceChildren(...ch.scenes.map((s) => el('li', {}, s)));
+  if (moi.role === 'mj') afficherNotesMj(ch);
   $('chapitre-compteur').textContent = `${etat.chapitre + 1} / ${CAMPAGNE.chapitres.length}`;
   $('chapitre-prec').disabled = etat.chapitre === 0;
   $('chapitre-suiv').disabled = etat.chapitre === CAMPAGNE.chapitres.length - 1;
@@ -143,6 +144,28 @@ function afficherChapitre() {
       class: i === etat.chapitre ? 'actuel' : i < etat.chapitre ? 'fait' : '',
       title: `Chapitre ${c.numero} : ${c.titre}`
     }, String(c.numero))));
+}
+
+// Infos réservées au MJ : PNJ, rencontres adaptées au nombre de joueurs, moments de classe.
+function afficherNotesMj(ch) {
+  const heros = etat.joueurs.filter((j) => j.role === 'joueur');
+  const grandGroupe = heros.length >= 6;
+  $('taille-groupe').textContent = `(${heros.length} joueur${heros.length > 1 ? 's' : ''} → version ${grandGroupe ? '6' : '4'} joueurs${heros.length === 5 ? ' + 1 sbire' : ''})`;
+  $('chapitre-pnj').replaceChildren(...(ch.pnj || []).map((p) => el('li', {}, el('strong', {}, p.nom), ' : ', p.role)));
+  $('chapitre-rencontres').replaceChildren(...(ch.rencontres || []).map((r) => el('div', { class: 'rencontre' },
+    el('strong', {}, r.nom),
+    el('p', { class: grandGroupe ? 'inactif' : 'actif' }, el('b', {}, '4 joueurs : '), r.quatre),
+    el('p', { class: grandGroupe ? 'actif' : 'inactif' }, el('b', {}, '6 joueurs : '), r.six))));
+  // On montre en priorité les classes présentes à la table.
+  const presentes = new Set(heros.map((j) => j.classe));
+  const moments = Object.entries(ch.moments || {}).sort(([a], [b]) => presentes.has(b) - presentes.has(a));
+  $('chapitre-moments').replaceChildren(...moments.map(([cle, texte]) => {
+    const c = CLASSES[cle];
+    const joueur = heros.find((j) => j.classe === cle);
+    return el('li', { class: joueur ? '' : 'inactif' }, el('strong', {}, `${c.icone} ${c.nom}${joueur ? ` (${joueur.nom})` : ' (absent)'} : `), texte);
+  }));
+  $('chapitre-recompense').textContent = ch.recompense || '';
+  $('liste-adaptation').replaceChildren(...(CAMPAGNE.adaptation || []).map((a) => el('li', {}, a)));
 }
 
 $('chapitre-prec').addEventListener('click', () => socket.emit('chapitre', { index: etat.chapitre - 1 }));
@@ -260,6 +283,7 @@ function afficherFiche() {
       el('div', {}, el('b', {}, s), `${v} (${signe(modificateur(v))})`,
         el('br'),
         el('button', { type: 'button', title: `Jet de ${s}`, onclick: () => lancerDes(`1d20${signe(modificateur(v))}`, `Jet de ${s}`) }, '🎲')))),
+    CAMPAGNE.accroches?.[j.classe] ? el('p', { class: 'accroche' }, el('b', {}, 'Ton histoire : '), CAMPAGNE.accroches[j.classe]) : null,
     el('h3', {}, 'Capacités'),
     el('ul', {}, ...c.capacites.map((x) => el('li', {}, x))),
     el('h3', {}, 'Équipement'),
