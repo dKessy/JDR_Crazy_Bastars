@@ -151,3 +151,25 @@ fieldset { border: 1px solid var(--bord); border-radius: var(--rayon); padding: 
   border: 1px solid var(--bord); background: #fffaf0; padding: .4rem;
 }
 #ma-fiche ul { padding-left: 1.2rem; margin: .2rem 0; }
+
+/* ---------- Événements à embranchements ---------- */
+.evenement {
+  margin: 1rem 0; padding: .8rem; border: 2px solid var(--rouge); border-radius: var(--rayon);
+  background: rgba(156,47,36,.08);
+}
+.evenement h3 { margin-top: 0; }
+.evenement .choix { display: grid; gap: .4rem; margin-top: .6rem; }
+.evenement .choix button { text-align: left; background: #fffaf0; color: var(--encre); font-family: 'EB Garamond', serif; }
+.evenement .choix small { opacity: .7; }
+.liste-evenements { list-style: none; padding: 0; display: grid; gap: .3rem; }
+.liste-evenements li { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+.liste-evenements .resolu { opacity: .55; text-decoration: line-through; }
+.liste-evenements .suggeree { font-weight: 600; }
+.zone-fins { margin-top: .6rem; }
+.zone-fins summary { cursor: pointer; font-family: 'Cinzel', serif; }
+.fin-revelee { margin: 1rem 0; padding: .8rem; border: 2px solid var(--or); border-radius: var(--rayon); background: rgba(201,161,74,.15); }
+.journal .evenement-log { color: #f0c98a; border-left: 3px solid var(--rouge); padding-left: .5rem; }
+.journal .consequence { border-left: 3px solid var(--or); padding-left: .5rem; }
+.journal .reussi { color: #7fd36d; font-weight: 600; }
+.journal .rate { color: #ff7b6b; font-weight: 600; }
+.journal .fin-log { color: var(--or); font-size: 1.1rem; border: 1px solid var(--or); padding: .5rem; border-radius: 6px; }

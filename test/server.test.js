@@ -12,7 +12,7 @@ test('partie complète : MJ + joueurs, classes uniques, dés, chapitres', async 
   const url = `http://localhost:${server.address().port}`;
   const sockets = [];
   const nouveau = () => { const s = client(url, { forceNew: true }); sockets.push(s); return s; };
-  t.after(() => { sockets.forEach((s) => s.close()); server.close(); });
+  t.after(() => { sockets.forEach((s) => s.close()); });
 
   const mj = nouveau();
   const rMj = await emettre(mj, 'rejoindre', { nom: 'Le MJ', code: 'TEST', role: 'mj' });
@@ -52,4 +52,37 @@ test('partie complète : MJ + joueurs, classes uniques, dés, chapitres', async 
   const reco = await emettre(j1bis, 'rejoindre', { nom: 'Gromdal', code: 'TEST', joueurId: r1.joueurId });
   assert.equal(reco.joueurId, r1.joueurId);
   assert.ok(!reco.etat.journal.some((x) => x.secret), 'un joueur ne voit pas les jets secrets');
+});
+
+test('événement : déclenché par le MJ, choisi par un joueur, conséquences appliquées', async (t) => {
+  if (!server.listening) await new Promise((r) => server.listen(0, r));
+  const url = `http://localhost:${server.address().port}`;
+  const sockets = [];
+  const nouveau = () => { const s = client(url, { forceNew: true }); sockets.push(s); return s; };
+  t.after(() => { sockets.forEach((s) => s.close()); server.close(); });
+
+  const mj = nouveau();
+  await emettre(mj, 'rejoindre', { nom: 'MJ', code: 'EVT', role: 'mj' });
+  const j = nouveau();
+  await emettre(j, 'rejoindre', { nom: 'Lyra', code: 'EVT', role: 'joueur', classe: 'barde' });
+
+  // Un joueur ne peut pas déclencher d'événement
+  j.emit('declencherEvenement', { id: 'accusation' });
+  await new Promise((r) => setTimeout(r, 100));
+  assert.equal(parties.EVT.evenementActif, null);
+
+  const etatEv = new Promise((r) => j.on('etat', (e) => e.evenementActif && r(e)));
+  mj.emit('declencherEvenement', { id: 'accusation' });
+  const e = await etatEv;
+  assert.equal(e.evenementActif.choix.length, 3);
+
+  assert.equal((await emettre(j, 'choisir', { choix: 'inexistant' })).ok, false);
+  assert.ok((await emettre(j, 'choisir', { choix: 'rendre' })).ok);
+  assert.equal(parties.EVT.drapeaux.indiceRune, true);
+  assert.equal(parties.EVT.evenementActif, null);
+  assert.ok(parties.EVT.journal.some((x) => x.type === 'consequence'));
+
+  mj.emit('reveler-fin', { id: 'republique' });
+  await new Promise((r) => setTimeout(r, 100));
+  assert.equal(parties.EVT.fin, 'republique');
 });

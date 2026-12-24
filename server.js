@@ -8,6 +8,7 @@ const express = require('express');
 const { Server } = require('socket.io');
 const { CLASSES, CAMPAGNE } = require('./data/campaign');
 const { lancer } = require('./dice');
+const scenario = require('./scenario');
 
 const PORT = process.env.PORT || 3000;
 const FICHIER_SAUVEGARDE = process.env.JDR_SAUVEGARDE || path.join(__dirname, 'data', 'rooms.json');
@@ -49,7 +50,13 @@ function obtenirPartie(code) {
   if (!parties[code]) {
     parties[code] = { code, creeLe: Date.now(), chapitre: 0, joueurs: {}, journal: [] };
   }
-  return parties[code];
+  const p = parties[code];
+  // Champs du système d'événements (ajoutés aussi aux anciennes sauvegardes).
+  p.drapeaux ??= {};
+  p.evenementsResolus ??= [];
+  p.evenementActif ??= null;
+  p.fin ??= null;
+  return p;
 }
 
 // Ce que les clients voient (on ne montre pas les jets secrets du MJ).
@@ -61,7 +68,36 @@ function etatPublic(partie) {
       id: j.id, nom: j.nom, role: j.role, classe: j.classe,
       pv: j.pv, pvMax: j.pvMax, connecte: j.connecte
     })),
-    journal: partie.journal.filter((e) => !e.secret)
+    journal: partie.journal.filter((e) => !e.secret),
+    drapeaux: partie.drapeaux,
+    evenementsResolus: partie.evenementsResolus,
+    evenementActif: evenementActifPublic(partie),
+    evenementsDisponibles: scenario
+      .evenementsDisponibles(CAMPAGNE.chapitres[partie.chapitre], partie.drapeaux)
+      .map((e) => e.id),
+    finSuggeree: scenario.finSuggeree(CAMPAGNE.fins, partie.drapeaux)?.id || null,
+    fin: partie.fin
+  };
+}
+
+function trouverEvenement(chapitreIndex, id) {
+  const ch = CAMPAGNE.chapitres[chapitreIndex];
+  return ch && (ch.evenements || []).find((e) => e.id === id);
+}
+
+// L'événement en cours, avec son texte adapté aux actions passées et les choix encore possibles.
+function evenementActifPublic(partie) {
+  const actif = partie.evenementActif;
+  const ev = actif && trouverEvenement(actif.chapitre, actif.id);
+  if (!ev) return null;
+  return {
+    chapitre: actif.chapitre,
+    id: ev.id,
+    titre: ev.titre,
+    texte: scenario.texteEvenement(ev, partie.drapeaux),
+    choix: scenario.choixDisponibles(ev, partie.drapeaux).map((c) => ({
+      id: c.id, texte: c.texte, test: c.test || null
+    }))
   };
 }
 
@@ -181,6 +217,66 @@ io.on('connection', (socket) => {
     partie.chapitre = index;
     const ch = CAMPAGNE.chapitres[index];
     ajouterJournal(partie, { type: 'systeme', texte: `📜 Chapitre ${ch.numero} : ${ch.titre}` });
+    diffuserEtat(partie);
+  });
+
+  // ---------- Événements à embranchements ----------
+  socket.on('declencherEvenement', (donnees = {}) => {
+    const { partie, joueur } = contexte();
+    if (!joueur || joueur.role !== 'mj') return;
+    const ev = trouverEvenement(partie.chapitre, donnees.id);
+    if (!ev || !scenario.conditionRemplie(ev, partie.drapeaux)) return;
+    partie.evenementActif = { chapitre: partie.chapitre, id: ev.id };
+    ajouterJournal(partie, {
+      type: 'evenement', titre: ev.titre, texte: scenario.texteEvenement(ev, partie.drapeaux)
+    });
+    diffuserEtat(partie);
+  });
+
+  socket.on('annulerEvenement', () => {
+    const { partie, joueur } = contexte();
+    if (!joueur || joueur.role !== 'mj' || !partie.evenementActif) return;
+    partie.evenementActif = null;
+    ajouterJournal(partie, { type: 'systeme', texte: "Le MJ met l'événement de côté." });
+    diffuserEtat(partie);
+  });
+
+  socket.on('choisir', (donnees = {}, repondre = () => {}) => {
+    const { partie, joueur } = contexte();
+    if (!joueur) return repondre({ ok: false, erreur: "Rejoins une partie d'abord." });
+    const actif = partie.evenementActif;
+    const ev = actif && trouverEvenement(actif.chapitre, actif.id);
+    if (!ev) return repondre({ ok: false, erreur: "Aucun événement en cours." });
+    const choix = scenario.choixDisponibles(ev, partie.drapeaux).find((c) => c.id === donnees.choix);
+    if (!choix) return repondre({ ok: false, erreur: 'Ce choix n\'est pas possible.' });
+
+    const stats = joueur.classe ? CLASSES[joueur.classe].stats : null;
+    const res = scenario.resoudreChoix(choix, stats);
+    const effets = res.effets || {};
+
+    Object.assign(partie.drapeaux, effets.drapeaux || {});
+    const pvChange = (j, delta) => { j.pv = Math.max(0, Math.min(j.pvMax, j.pv + delta)); };
+    if (effets.pv && joueur.role === 'joueur') pvChange(joueur, effets.pv);
+    if (effets.pvGroupe) Object.values(partie.joueurs).filter((j) => j.role === 'joueur').forEach((j) => pvChange(j, effets.pvGroupe));
+
+    partie.evenementsResolus.push(`${actif.chapitre}:${ev.id}`);
+    partie.evenementActif = null;
+    ajouterJournal(partie, {
+      type: 'consequence', auteur: joueur.nom, choix: choix.texte, evenement: ev.titre,
+      reussite: res.reussite, jet: res.jet, texte: res.texte,
+      pv: effets.pv && joueur.role === 'joueur' ? effets.pv : null, pvGroupe: effets.pvGroupe || null
+    });
+    repondre({ ok: true });
+    diffuserEtat(partie);
+  });
+
+  socket.on('reveler-fin', (donnees = {}) => {
+    const { partie, joueur } = contexte();
+    if (!joueur || joueur.role !== 'mj') return;
+    const fin = CAMPAGNE.fins.find((f) => f.id === donnees.id);
+    if (!fin) return;
+    partie.fin = fin.id;
+    ajouterJournal(partie, { type: 'fin', titre: fin.titre, texte: fin.texte });
     diffuserEtat(partie);
   });
 

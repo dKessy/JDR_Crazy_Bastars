@@ -7,6 +7,10 @@ Site pour jouer une campagne de jeu de rôle **médiéval fantastique** (style D
 - 🏰 **Parties par code** : tout le monde entre le même code (ex. `BASTARDS`) pour être à la même table.
 - 🧙 **6 classes uniques** : Guerrier, Mage, Voleur, Clerc, Rôdeur, Barde (une classe ne peut être prise qu'une fois).
 - 📜 **Campagne en 7 chapitres** : *Les Cendres de la Couronne*. Le MJ fait avancer les chapitres, tout le monde voit l'intro et les objectifs.
+- ⚡ **Événements à embranchements** : le MJ déclenche un événement, un joueur choisit une action
+  (avec jet de caractéristique contre une difficulté). La réussite ou l'échec change la suite :
+  nouveaux choix, événements qui apparaissent, textes qui varient, PV perdus…
+- 🏁 **8 fins alternatives + 1 fin d'échec**, calculées selon les choix faits pendant la campagne.
 - 🎲 **Lanceur de dés** tiré sur le serveur (anti-triche) : d4 à d100, expressions comme `2d6+1d4+3`, critiques/échecs sur d20, **jets secrets** pour le MJ.
 - 💬 **Journal partagé** : jets, messages et événements en temps réel.
 - ❤️ **Fiche de personnage** : stats, bouton de jet de caractéristique, capacités, équipement, PV, notes perso.
@@ -33,6 +37,8 @@ npm test
 | `server.js` | Serveur Express + Socket.IO (parties, dés, chapitres, PV) |
 | `dice.js` | Analyse et lancer des dés |
 | `data/campaign.js` | **Classes et chapitres de l'histoire** (à éditer pour changer la campagne) |
+| `data/evenements.js` | **Événements, choix, conséquences et fins** (explications en haut du fichier) |
+| `scenario.js` | Moteur des embranchements (conditions, jets, conséquences) |
 | `public/` | Le site (HTML, CSS, JS) |
 | `idees_campagnes.md` | Banque d'idées de campagnes |
 

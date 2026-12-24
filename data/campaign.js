@@ -131,4 +131,9 @@ const CAMPAGNE = {
   ]
 };
 
+// Événements à embranchements et fins alternatives (voir data/evenements.js).
+const { EVENEMENTS, FINS } = require('./evenements');
+for (const ch of CAMPAGNE.chapitres) ch.evenements = EVENEMENTS[ch.numero] || [];
+CAMPAGNE.fins = FINS;
+
 module.exports = { CLASSES, CAMPAGNE };

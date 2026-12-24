@@ -56,9 +56,24 @@
         <p id="chapitre-intro" class="intro"></p>
         <h3>Objectifs</h3>
         <ul id="chapitre-objectifs"></ul>
+        <div id="fin-revelee" class="fin-revelee cache"></div>
+        <div id="evenement-actif" class="evenement cache" aria-live="polite"></div>
         <div id="zone-mj-scenes" class="cache">
           <h3>Scènes prévues <small>(visible MJ)</small></h3>
           <ul id="chapitre-scenes"></ul>
+        </div>
+        <div id="zone-mj-evenements" class="cache">
+          <h3>Événements du chapitre <small>(MJ)</small></h3>
+          <ul id="liste-evenements" class="liste-evenements"></ul>
+          <details id="zone-fins" class="zone-fins">
+            <summary>Fins possibles</summary>
+            <p id="fin-suggeree"></p>
+            <ul id="liste-fins" class="liste-evenements"></ul>
+          </details>
+          <details class="zone-fins">
+            <summary>Mémoire de l'histoire (drapeaux)</summary>
+            <ul id="liste-drapeaux"></ul>
+          </details>
         </div>
         <nav id="nav-chapitres" class="nav-chapitres cache">
           <button id="chapitre-prec" type="button">◀ Précédent</button>

@@ -47,11 +47,12 @@ async function init() {
 
 function afficherClasses(prises) {
   const grille = $('grille-classes');
+  const selection = document.querySelector('input[name=classe]:checked')?.value;
   grille.replaceChildren();
   for (const [cle, c] of Object.entries(CLASSES)) {
     const prise = prises.includes(cle);
     grille.append(el('label', { class: `classe-carte${prise ? ' prise' : ''}` },
-      el('input', { type: 'radio', name: 'classe', value: cle, disabled: prise }),
+      el('input', { type: 'radio', name: 'classe', value: cle, disabled: prise, checked: !prise && cle === selection }),
       el('strong', {}, `${c.icone} ${c.nom}`, prise ? ' (prise)' : ''),
       el('p', {}, c.description),
       el('p', {}, `PV ${c.pv} · ${Object.entries(c.stats).map(([s, v]) => `${s} ${v}`).join(' · ')}`)
@@ -123,6 +124,7 @@ function majEtat(nouvelEtat) {
   $('zone-mj-scenes').classList.toggle('cache', !estMj);
   $('label-secret').classList.toggle('cache', !estMj);
   afficherChapitre();
+  afficherEvenements();
   afficherGroupe();
   afficherFiche();
 }
@@ -145,6 +147,62 @@ function afficherChapitre() {
 
 $('chapitre-prec').addEventListener('click', () => socket.emit('chapitre', { index: etat.chapitre - 1 }));
 $('chapitre-suiv').addEventListener('click', () => socket.emit('chapitre', { index: etat.chapitre + 1 }));
+
+// ---------- Événements à embranchements ----------
+function afficherEvenements() {
+  const estMj = moi.role === 'mj';
+  const ch = CAMPAGNE.chapitres[etat.chapitre];
+
+  // Événement en cours : tout le monde le voit et peut choisir.
+  const boite = $('evenement-actif');
+  const ev = etat.evenementActif;
+  boite.classList.toggle('cache', !ev);
+  if (ev) {
+    boite.replaceChildren(
+      el('h3', {}, `⚡ ${ev.titre}`),
+      el('p', {}, ev.texte),
+      el('p', {}, el('small', {}, 'Que faites-vous ? Le joueur qui clique agit (et lance le dé si besoin).')),
+      el('div', { class: 'choix' }, ...ev.choix.map((c) => el('button', {
+        type: 'button',
+        onclick: () => socket.emit('choisir', { choix: c.id }, (rep) => { if (!rep.ok) alert(rep.erreur); })
+      }, c.texte, c.test ? el('small', {}, ` — jet de ${c.test.stat}, difficulté ${c.test.dd}`) : ''))),
+      ...(estMj ? [el('p', {}, el('button', { type: 'button', onclick: () => socket.emit('annulerEvenement') }, 'Mettre de côté'))] : [])
+    );
+  }
+
+  // Fin révélée
+  const finBoite = $('fin-revelee');
+  const fin = etat.fin && CAMPAGNE.fins.find((f) => f.id === etat.fin);
+  finBoite.classList.toggle('cache', !fin);
+  if (fin) finBoite.replaceChildren(el('h3', {}, `🏁 Fin : ${fin.titre}`), el('p', {}, fin.texte));
+
+  // Panneau MJ
+  $('zone-mj-evenements').classList.toggle('cache', !estMj);
+  if (!estMj) return;
+  const dispo = new Set(etat.evenementsDisponibles);
+  const items = (ch.evenements || []).map((e) => {
+    const resolu = etat.evenementsResolus.includes(`${etat.chapitre}:${e.id}`);
+    const bloque = !dispo.has(e.id);
+    return el('li', { class: resolu ? 'resolu' : '' },
+      el('span', {}, e.titre, bloque ? el('small', {}, ' (conditions non remplies)') : ''),
+      el('button', {
+        type: 'button', disabled: bloque || !!etat.evenementActif,
+        onclick: () => socket.emit('declencherEvenement', { id: e.id })
+      }, resolu ? 'Rejouer' : 'Déclencher'));
+  });
+  $('liste-evenements').replaceChildren(...(items.length ? items : [el('li', {}, 'Aucun événement pour ce chapitre.')]));
+
+  const suggeree = CAMPAGNE.fins.find((f) => f.id === etat.finSuggeree);
+  $('fin-suggeree').textContent = suggeree ? `Si l'histoire s'arrêtait maintenant, d'après les choix des joueurs : « ${suggeree.titre} ».` : '';
+  $('liste-fins').replaceChildren(...CAMPAGNE.fins.map((f) => el('li', { class: f.id === etat.finSuggeree ? 'suggeree' : '' },
+    el('span', {}, f.id === etat.finSuggeree ? `⭐ ${f.titre}` : f.titre),
+    el('button', { type: 'button', onclick: () => socket.emit('reveler-fin', { id: f.id }) }, 'Révéler'))));
+
+  const drapeaux = Object.entries(etat.drapeaux);
+  $('liste-drapeaux').replaceChildren(...(drapeaux.length
+    ? drapeaux.map(([k, v]) => el('li', {}, `${k} : ${v}`))
+    : [el('li', {}, 'Rien encore.')]));
+}
 
 function afficherGroupe() {
   const estMj = moi.role === 'mj';
@@ -235,6 +293,22 @@ function ajouterAuJournal(e) {
       ' : ', el('span', { class: 'total' }, String(e.total)),
       e.special === 'critique' ? ' — CRITIQUE !' : e.special === 'echec' ? ' — Échec critique…' : '',
       el('div', { class: 'detail' }, `${e.expression} → ${detail}`));
+  }
+  else if (e.type === 'evenement') {
+    li = el('li', { class: 'evenement-log' }, el('span', { class: 'heure' }, heure(e.date)),
+      el('strong', {}, `⚡ ${e.titre} — `), e.texte);
+  } else if (e.type === 'consequence') {
+    const jet = e.jet
+      ? el('span', { class: e.reussite ? 'reussi' : 'rate' },
+        ` 🎲 ${e.jet.stat} : ${e.jet.total} (d20 = ${e.jet.naturel}) contre ${e.jet.dd} → ${e.reussite ? 'Réussite !' : 'Échec…'}`)
+      : '';
+    const pv = [e.pv ? `${e.auteur} ${e.pv > 0 ? '+' : ''}${e.pv} PV` : '', e.pvGroupe ? `Groupe ${e.pvGroupe > 0 ? '+' : ''}${e.pvGroupe} PV` : '']
+      .filter(Boolean).join(' · ');
+    li = el('li', { class: 'consequence' }, el('span', { class: 'heure' }, heure(e.date)),
+      el('span', { class: 'auteur' }, `${e.auteur} : `), `« ${e.choix} »`, jet,
+      el('div', {}, e.texte), pv ? el('div', { class: 'detail' }, pv) : null);
+  } else if (e.type === 'fin') {
+    li = el('li', { class: 'fin-log' }, el('strong', {}, `🏁 Fin : ${e.titre}`), el('div', {}, e.texte));
   }
   if (!li) return;
   const enBas = journal.scrollHeight - journal.scrollTop - journal.clientHeight < 40;
