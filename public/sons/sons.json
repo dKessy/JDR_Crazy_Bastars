@@ -1,4 +1,6 @@
 {
   "effets": {},
-  "ambiances": {}
+  "ambiances": {
+    "pluie": "pluie.ogg"
+  }
 }

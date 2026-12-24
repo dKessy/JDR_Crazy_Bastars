@@ -1,7 +1,21 @@
 # Sons du site
 
-Par défaut, **tous les sons sont générés par le navigateur** (fichier `public/sons.js`) :
-aucun fichier audio, donc aucun problème de droits d'auteur.
+Presque tous les sons sont **générés par le navigateur** (fichier `public/sons.js`).
+Seule exception : la **pluie** est un vrai enregistrement.
+
+## Fichiers inclus
+
+| Fichier | Origine | Licence |
+|---|---|---|
+| `pluie.ogg` | « Rain loopable » par Ylmir, [OpenGameArt](https://opengameart.org/content/rain-loopable) | CC0 (domaine public) |
+
+## Mixage
+
+- Les ambiances changent en **fondu enchaîné** (2,5 s).
+- Chaque ambiance a son propre niveau (`NIVEAUX` et `NIVEAU_FICHIER` dans `public/sons.js`), pour qu'elles sonnent toutes à peu près aussi fort.
+- L'ambiance **baisse un peu pendant les bruitages**, puis remonte.
+- Un compresseur évite la saturation quand plusieurs sons se superposent.
+- Sur la pluie, un **tonnerre lointain** gronde de temps en temps.
 
 ## Utiliser de vrais enregistrements (optionnel)
 

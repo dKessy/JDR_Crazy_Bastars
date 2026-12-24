@@ -176,7 +176,7 @@
         </div>
       </section>
 
-      <!-- Journal, dés, chat -->
+      <!-- Journal et dés -->
       <section class="colonne panneau" id="panneau-journal" data-onglet="table">
         <div class="verre carte-journal">
           <div class="entete-journal">
@@ -184,7 +184,6 @@
             <div class="filtres" role="group" aria-label="Filtrer le journal">
               <button type="button" class="filtre actif" data-filtre="tout">Tout</button>
               <button type="button" class="filtre" data-filtre="jet">🎲 Jets</button>
-              <button type="button" class="filtre" data-filtre="message">💬 Messages</button>
             </div>
           </div>
           <ol id="journal" class="journal" aria-live="polite"></ol>
@@ -204,11 +203,6 @@
             </form>
             <p id="erreur-des" class="erreur" role="alert"></p>
           </div>
-
-          <form id="form-message" class="ligne-message">
-            <input id="champ-message" maxlength="500" placeholder="Prends la parole, aventurier… (astuce : /r 2d6+3)" aria-label="Message" autocomplete="off">
-            <button type="submit" class="bouton-principal" aria-label="Envoyer">➤</button>
-          </form>
         </div>
       </section>
 
@@ -229,6 +223,22 @@
         <div class="verre fiche" id="ma-fiche"></div>
       </section>
     </div>
+
+    <!-- Petite fenêtre de chat (en bas à gauche) -->
+    <aside id="chat" class="chat verre" aria-label="Discussion">
+      <button type="button" id="chat-entete" class="chat-entete" aria-expanded="true" aria-controls="chat-corps">
+        <span>💬 Discussion</span>
+        <span id="chat-non-lus" class="chat-non-lus cache" aria-label="Messages non lus"></span>
+        <span class="chat-fleche" aria-hidden="true">▾</span>
+      </button>
+      <div id="chat-corps" class="chat-corps">
+        <ol id="chat-messages" class="chat-messages" aria-live="polite"></ol>
+        <form id="form-message" class="ligne-message">
+          <input id="champ-message" maxlength="500" placeholder="Écrire… (/r 2d6 pour lancer)" aria-label="Message" autocomplete="off">
+          <button type="submit" class="bouton-principal" aria-label="Envoyer">➤</button>
+        </form>
+      </div>
+    </aside>
 
     <!-- Navigation mobile -->
     <nav class="nav-mobile verre" aria-label="Sections">

@@ -27,7 +27,7 @@ Site pour jouer une campagne de jeu de rôle **médiéval fantastique** (style D
 - ❤️ **Fiche de personnage** : stats, bouton de jet de caractéristique, capacités, équipement, PV, notes perso.
 - ✨ **Interface moderne et animée** : dés qui roulent à l'écran (effets spéciaux sur critique / échec), titre de chapitre façon cinéma, notifications, braises animées en fond.
 - 🔗 **Lien d'invitation** à copier (`/?partie=CODE`) et génération de code aléatoire.
-- 💬 **Chat en bulles** avec avatars colorés par classe, filtres (Tout / Jets / Messages) et commande `/r 2d6+3` pour lancer des dés depuis le chat.
+- 💬 **Petite fenêtre de chat** en bas à gauche (repliable, avec compteur de messages non lus) et commande `/r 2d6+3` pour lancer des dés depuis le chat. Pour la voix, utilisez votre outil habituel (Discord…).
 - 🔊 **Lecture à voix haute** du récit de chaque chapitre (synthèse vocale du navigateur).
 - 📱 **Version mobile** avec barre de navigation en bas (Histoire / Table / Groupe).
 - 🔄 **Reconnexion automatique** et sauvegarde de la partie dans `data/rooms.json`.

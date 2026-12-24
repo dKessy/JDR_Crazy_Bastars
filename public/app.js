@@ -184,6 +184,7 @@ function rejoindre(donnees) {
     allerA('table');
     chargement = true;
     $('journal').replaceChildren();
+    $('chat-messages').replaceChildren();
     rep.etat.journal.forEach(ajouterAuJournal);
     if (rep.memoire) memoire = rep.memoire;
     acteAffiche = null;
@@ -191,6 +192,7 @@ function rejoindre(donnees) {
     if (moi.role === 'mj') montrerVue('acte');
     chargement = false;
     $('journal').scrollTop = $('journal').scrollHeight;
+    $('chat-messages').scrollTop = $('chat-messages').scrollHeight;
   });
 }
 
@@ -519,9 +521,8 @@ function ajouterAuJournal(e) {
     li = el('li', { class: `e-systeme${e.texte.startsWith('📜') ? ' chapitre' : ''}` }, e.texte);
     if (!chargement && /rejoint/.test(e.texte)) toast(e.texte, '🍺');
   } else if (e.type === 'message') {
-    li = el('li', { class: `e-message${estMoi ? ' moi' : ''}${e.role === 'mj' ? ' mj' : ''}`, style: { '--c': couleur(auteur) } },
-      avatar(auteur),
-      el('div', { class: 'bulle' }, el('span', { class: 'qui' }, e.auteur, el('span', { class: 'heure' }, heure(e.date))), e.texte));
+    ajouterAuChat(e, auteur, estMoi);
+    return;
   } else if (e.type === 'narration') {
     li = el('li', { class: 'e-narration' },
       el('p', { class: 'narration-titre' }, '🎙️ Le Maître du Jeu raconte'),
@@ -656,8 +657,42 @@ function etincelles() {
 }
 
 // =========================================================
-// Chat (avec commande /r pour lancer des dés)
+// Chat : petite fenêtre en bas à gauche (commande /r pour lancer des dés)
 // =========================================================
+const CLE_CHAT = 'jdr-crazy-bastars-chat-replie';
+let nonLus = 0;
+
+function ajouterAuChat(e, auteur, estMoi) {
+  const liste = $('chat-messages');
+  const li = el('li', { class: `e-message${estMoi ? ' moi' : ''}${e.role === 'mj' ? ' mj' : ''}`, style: { '--c': couleur(auteur) } },
+    el('div', { class: 'bulle' },
+      el('span', { class: 'qui' }, `${icone(auteur)} ${e.auteur}`, el('span', { class: 'heure' }, heure(e.date))),
+      e.texte));
+  const enBas = liste.scrollHeight - liste.scrollTop - liste.clientHeight < 60;
+  liste.append(li);
+  if (enBas || estMoi) liste.scrollTop = liste.scrollHeight;
+  if (!chargement && !estMoi && $('chat').classList.contains('replie')) {
+    nonLus++;
+    $('chat-non-lus').textContent = nonLus > 9 ? '9+' : String(nonLus);
+    $('chat-non-lus').classList.remove('cache');
+  }
+}
+
+function replierChat(replie) {
+  $('chat').classList.toggle('replie', replie);
+  document.body.classList.toggle('chat-replie', replie);
+  $('chat-entete').setAttribute('aria-expanded', String(!replie));
+  ecrire(CLE_CHAT, replie);
+  if (!replie) {
+    nonLus = 0;
+    $('chat-non-lus').classList.add('cache');
+    $('chat-messages').scrollTop = $('chat-messages').scrollHeight;
+  }
+}
+$('chat-entete').addEventListener('click', () => replierChat(!$('chat').classList.contains('replie')));
+// Sur téléphone, la fenêtre démarre repliée pour ne pas cacher le jeu.
+replierChat(lire(CLE_CHAT) ?? matchMedia('(max-width: 760px)').matches);
+
 $('form-message').addEventListener('submit', (ev) => {
   ev.preventDefault();
   const texte = $('champ-message').value.trim();

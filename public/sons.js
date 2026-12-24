@@ -3,10 +3,11 @@
 // dans sons/sons.json, il remplace le son généré (voir sons/LISEZMOI.md).
 const Sons = (() => {
   const CLE = 'jdr-crazy-bastars-son';
-  let reglages = { effets: 0.7, ambiance: 0.35, muet: false };
+  let reglages = { effets: 0.7, ambiance: 0.5, muet: false };
   try { Object.assign(reglages, JSON.parse(localStorage.getItem(CLE)) || {}); } catch { /* stockage indisponible */ }
 
-  let ctx = null, sortie, busEffets, busAmbiance, bruit, echo;
+  let ctx = null, sortie, busEffets, busAmbiance, attenuation, bruit, echo;
+  let destAmb = null; // couche de l'ambiance en cours (pour les fondus)
   let fichiers = { effets: {}, ambiances: {} };
   const tampons = {};
   let ambianceActuelle = null, ambianceDemandee = null, arretAmbiance = null;
@@ -17,12 +18,20 @@ const Sons = (() => {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     ctx = new AC();
+    // Compresseur final : évite la saturation quand plusieurs sons se superposent.
+    const compresseur = ctx.createDynamicsCompressor();
+    compresseur.threshold.value = -16; compresseur.knee.value = 12;
+    compresseur.ratio.value = 4; compresseur.attack.value = 0.005; compresseur.release.value = 0.25;
+    compresseur.connect(ctx.destination);
     sortie = ctx.createGain();
-    sortie.connect(ctx.destination);
+    sortie.connect(compresseur);
     busEffets = ctx.createGain();
     busAmbiance = ctx.createGain();
+    attenuation = ctx.createGain(); // baisse l'ambiance pendant les bruitages
     busEffets.connect(sortie);
-    busAmbiance.connect(sortie);
+    busAmbiance.connect(attenuation);
+    attenuation.connect(sortie);
+    destAmb = busAmbiance;
     // Bruit blanc réutilisable
     bruit = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const d = bruit.getChannelData(0);
@@ -265,9 +274,18 @@ const Sons = (() => {
     return s;
   }
 
+  // L'ambiance s'efface un peu le temps d'un bruitage, puis revient doucement.
+  function baisserAmbiance() {
+    const t = ctx.currentTime;
+    attenuation.gain.cancelScheduledValues(t);
+    attenuation.gain.setTargetAtTime(0.55, t, 0.04);
+    attenuation.gain.setTargetAtTime(1, t + 0.6, 0.6);
+  }
+
   function jouer(nom, delai = 0) {
     if (!ctx || ctx.state !== 'running' || reglages.muet) return;
     const go = () => {
+      baisserAmbiance();
       if (fichiers.effets[nom]) return jouerFichier(fichiers.effets[nom], busEffets).catch(() => EFFETS[nom]?.());
       EFFETS[nom]?.();
     };
@@ -277,13 +295,19 @@ const Sons = (() => {
   // ---------- Ambiances en boucle ----------
   function boucle(fn, min, max) {
     let actif = true, minuteur;
-    const tick = () => { if (!actif) return; fn(); minuteur = setTimeout(tick, al(min, max)); };
+    const dest = destAmb; // la boucle reste dans la couche de son ambiance
+    const tick = () => {
+      if (!actif) return;
+      const avant = destAmb; destAmb = dest;
+      try { fn(); } finally { destAmb = avant; }
+      minuteur = setTimeout(tick, al(min, max));
+    };
     minuteur = setTimeout(tick, al(0, min));
     return () => { actif = false; clearTimeout(minuteur); };
   }
 
   // Bruit continu filtré, avec ondulation lente du volume.
-  function nappe({ type = 'lowpass', f = 800, q = 1, volume = 0.2, ondulation = 0, vitesse = 0.1, dest = busAmbiance }) {
+  function nappe({ type = 'lowpass', f = 800, q = 1, volume = 0.2, ondulation = 0, vitesse = 0.1, dest = destAmb }) {
     const s = ctx.createBufferSource();
     s.buffer = bruit; s.loop = true;
     const fl = ctx.createBiquadFilter();
@@ -300,26 +324,46 @@ const Sons = (() => {
     return () => { s.stop(); lfo?.stop(); };
   }
 
-  function bourdon(freqs, volume, dest = busAmbiance) {
+  function bourdon(freqs, volume, dest = destAmb) {
     const g = ctx.createGain(); g.gain.value = volume;
     g.connect(dest);
     const os = freqs.map((f) => { const o = ctx.createOscillator(); o.frequency.value = f; o.connect(g); o.start(); return o; });
     return () => os.forEach((o) => o.stop());
   }
 
-  const amb = (opts) => ({ ...opts, dest: busAmbiance });
+  const amb = (opts) => ({ ...opts, dest: destAmb });
   const goutte = (vol = 0.15) => {
     const f = al(900, 1600);
     ton(amb({ f, fFin: f * 0.55, duree: 0.12, pic: vol }));
     ton({ f, fFin: f * 0.55, duree: 0.12, pic: vol * 0.7, dest: echo });
   };
 
-  const AMBIANCES = {
+  // Petits événements ajoutés par-dessus une ambiance, même quand elle vient d'un fichier.
+  const EXTRAS = {
     pluie: () => [
-      nappe({ type: 'highpass', f: 900, volume: 0.22, ondulation: 0.05, vitesse: 0.07 }),
-      nappe({ type: 'lowpass', f: 300, volume: 0.15 }),
-      boucle(() => ton(amb({ f: al(2500, 5000), duree: 0.02, pic: 0.05 })), 30, 120),
-      boucle(() => { if (Math.random() < 0.3) souffle(amb({ duree: 3, pic: 0.3, attaque: 0.4, type: 'lowpass', f: 160 })); }, 9000, 20000)
+      // Tonnerre lointain de temps en temps
+      boucle(() => {
+        if (Math.random() < 0.4) {
+          souffle(amb({ duree: 4, pic: 0.35, attaque: 0.6, type: 'lowpass', f: 220, fFin: 70 }));
+          ton(amb({ f: 48, fFin: 32, duree: 3.5, pic: 0.12, attaque: 0.5 }));
+        }
+      }, 15000, 35000)
+    ],
+    taverne: () => []
+  };
+
+  // Niveau de chaque ambiance, pour qu'elles sonnent toutes à peu près aussi fort.
+  const NIVEAUX = { pluie: 0.9, taverne: 1.3, egouts: 1.2, bal: 1.3, foret: 1.3, grotte: 1.4, cathedrale: 1.3, bataille: 0.9 };
+  const NIVEAU_FICHIER = { pluie: 0.8 };
+  const FONDU = 2.5; // secondes de fondu enchaîné entre deux ambiances
+
+  const AMBIANCES = {
+    // Pluie générée (utilisée seulement si le fichier sons/pluie.ogg est absent).
+    pluie: () => [
+      nappe({ type: 'bandpass', f: 2500, q: 0.5, volume: 0.5, ondulation: 0.08, vitesse: 0.07 }),
+      nappe({ type: 'lowpass', f: 500, volume: 0.35, ondulation: 0.05, vitesse: 0.04 }),
+      boucle(() => souffle(amb({ duree: 0.015, pic: al(0.05, 0.15), f: al(3000, 7000), q: 2 })), 15, 60),
+      ...EXTRAS.pluie()
     ],
     taverne: () => [
       nappe({ type: 'bandpass', f: 450, q: 0.8, volume: 0.16, ondulation: 0.07, vitesse: 0.3 }),
@@ -389,14 +433,36 @@ const Sons = (() => {
     if (arretAmbiance) { arretAmbiance(); arretAmbiance = null; }
     ambianceActuelle = nom || null;
     if (!nom) return;
-    if (fichiers.ambiances[nom]) {
+
+    // Chaque ambiance a sa propre couche, qui monte et descend en fondu.
+    const t = ctx.currentTime;
+    const couche = ctx.createGain();
+    couche.gain.setValueAtTime(0.0001, t);
+    couche.connect(busAmbiance);
+    const fichier = fichiers.ambiances[nom];
+    const niveau = fichier ? (NIVEAU_FICHIER[nom] ?? 1) : (NIVEAUX[nom] ?? 1);
+    couche.gain.exponentialRampToValueAtTime(niveau, t + FONDU);
+    destAmb = couche;
+
+    let arrets = [];
+    if (fichier) {
       let source = null, annule = false;
-      jouerFichier(fichiers.ambiances[nom], busAmbiance, true).then((s) => { if (annule) s.stop(); else source = s; }).catch(() => {});
-      arretAmbiance = () => { annule = true; source?.stop(); };
-      return;
+      jouerFichier(fichier, couche, true).then((s) => { if (annule) s.stop(); else source = s; })
+        .catch(() => { if (!annule && destAmb === couche) arrets.push(...(AMBIANCES[nom]?.() || [])); });
+      arrets.push(() => { annule = true; source?.stop(); });
+      arrets.push(...(EXTRAS[nom]?.() || []));
+    } else {
+      arrets = AMBIANCES[nom]?.() || [];
     }
-    const arrets = AMBIANCES[nom]?.() || [];
-    arretAmbiance = () => arrets.forEach((a) => a());
+    destAmb = busAmbiance;
+
+    arretAmbiance = () => {
+      const t1 = ctx.currentTime;
+      couche.gain.cancelScheduledValues(t1);
+      couche.gain.setValueAtTime(Math.max(couche.gain.value, 0.0001), t1);
+      couche.gain.exponentialRampToValueAtTime(0.0001, t1 + FONDU);
+      setTimeout(() => { arrets.forEach((a) => { try { a(); } catch { /* déjà arrêté */ } }); couche.disconnect(); }, FONDU * 1000 + 100);
+    };
   }
 
   return { jouer, ambiance, regler, reglages: () => ({ ...reglages }), noms: Object.keys(EFFETS), ambiances: Object.keys(AMBIANCES) };
