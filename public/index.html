@@ -65,7 +65,15 @@
       </div>
       <div class="actions-haut">
         <button type="button" class="pilule" id="bouton-copier" title="Copier le lien d'invitation">🔗 <span id="code-partie"></span></button>
-        <button type="button" class="bouton-icone" id="bouton-son" aria-pressed="true" title="Couper le son">🔊</button>
+        <details class="reglages-son" id="reglages-son">
+          <summary id="icone-son" class="bouton-icone" title="Réglages du son">🔊</summary>
+          <div class="panneau-son">
+            <label class="ligne-son"><input type="checkbox" id="son-muet"> Couper le son</label>
+            <label>Bruitages <input type="range" id="son-effets" min="0" max="1" step="0.05"></label>
+            <label>Ambiance <input type="range" id="son-ambiance" min="0" max="1" step="0.05"></label>
+            <p id="son-info" class="son-info"></p>
+          </div>
+        </details>
       </div>
     </header>
 
@@ -79,6 +87,9 @@
             <button type="button" role="tab" class="onglet" data-vue="notes-mj" aria-selected="false">🗝️ Notes</button>
             <button type="button" role="tab" class="onglet" data-vue="chronique" aria-selected="false">📖 Chronique</button>
           </div>
+
+          <div id="fin-revelee" class="fin-revelee cache"></div>
+          <div id="evenement-actif" class="evenement cache" aria-live="polite"></div>
 
           <!-- Vue MJ : l'acte en cours -->
           <div id="vue-acte" class="vue cache">
@@ -99,6 +110,12 @@
             <h3>Ce qui peut arriver</h3>
             <ul id="acte-conseils" class="conseils"></ul>
 
+            <div id="zone-mj-evenements">
+              <h3>⚡ Événements à faire jouer</h3>
+              <p class="aide">Un joueur choisit une action (avec un jet de dé) : la réussite ou l'échec change la suite.</p>
+              <ul id="liste-evenements" class="liste-evenements"></ul>
+            </div>
+
             <form id="form-conclure" class="conclure">
               <h3>Fin de l'acte : qu'est-ce qui s'est passé ?</h3>
               <div id="acte-issues" class="issues"></div>
@@ -116,6 +133,13 @@
             <h3>Mémoire de la campagne</h3>
             <p class="aide">Tout ce que tu as noté à la fin de chaque acte. C'est ce qui adapte l'histoire.</p>
             <ol id="liste-chronique" class="chronique"></ol>
+            <h3>🏁 Fins possibles</h3>
+            <p id="fin-suggeree" class="aide"></p>
+            <ul id="liste-fins" class="liste-evenements"></ul>
+            <details class="adaptation">
+              <summary>Mémoire des événements (drapeaux)</summary>
+              <ul id="liste-drapeaux"></ul>
+            </details>
           </div>
 
           <div id="vue-recit" class="vue">
@@ -194,6 +218,14 @@
           <h2>La compagnie <small id="compte-groupe"></small></h2>
           <ul id="liste-groupe" class="groupe"></ul>
         </div>
+        <div class="verre cache" id="table-sons">
+          <h2>Ambiance et bruitages</h2>
+          <label class="choix-ambiance">Ambiance pour toute la table
+            <select id="choix-ambiance"></select>
+          </label>
+          <p class="son-info">Bruitages (joués chez tout le monde) :</p>
+          <div id="boutons-sons" class="boutons-sons"></div>
+        </div>
         <div class="verre fiche" id="ma-fiche"></div>
       </section>
     </div>
@@ -221,6 +253,7 @@
   <div id="toasts" class="toasts" aria-live="polite"></div>
 
   <script src="/socket.io/socket.io.js"></script>
+  <script src="sons.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

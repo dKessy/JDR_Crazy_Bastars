@@ -4,6 +4,7 @@ const $ = (id) => document.getElementById(id);
 
 let CAMPAGNE = null;
 let CLASSES = {};
+let SONS = { EFFETS: {}, AMBIANCES: {}, AMBIANCE_PAR_CHAPITRE: {} };
 let moi = null;          // { joueurId, code, nom, role, notes }
 let etat = null;         // état public de la partie
 let chargement = false;  // vrai pendant la relecture de l'historique (pas d'animations)
@@ -21,7 +22,6 @@ const icone = (j) => (j && j.role === 'mj' ? '👑' : CLASSES[j?.classe]?.icone 
 const reduireAnimations = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const CLE_SESSION = 'jdr-crazy-bastars-session';
-const CLE_SON = 'jdr-crazy-bastars-son';
 const lire = (cle) => { try { return JSON.parse(localStorage.getItem(cle)); } catch { return null; } };
 const ecrire = (cle, v) => { try { localStorage.setItem(cle, JSON.stringify(v)); } catch { /* stockage indisponible */ } };
 
@@ -29,7 +29,7 @@ function el(tag, attrs = {}, ...enfants) {
   const n = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) {
     if (k === 'class') n.className = v;
-    else if (k === 'style' && typeof v === 'object') Object.entries(v).forEach(([p, val]) => n.style.setProperty(p, val));
+    else if (k === 'style' && v && typeof v === 'object') Object.entries(v).forEach(([p, val]) => n.style.setProperty(p, val));
     else if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
     else if (v !== undefined && v !== null && v !== false) n.setAttribute(k, v === true ? '' : v);
   }
@@ -44,56 +44,9 @@ const heure = (ts) => new Date(ts).toLocaleTimeString('fr-FR', { hour: '2-digit'
 const avatar = (j, extra = '') => el('span', { class: `avatar ${extra}`, style: { '--c': couleur(j) }, 'aria-hidden': 'true' }, icone(j));
 
 // =========================================================
-// Sons (générés, aucun fichier à télécharger)
+// Sons : le moteur est dans public/sons.js (ambiances + bruitages).
 // =========================================================
-const Son = {
-  actif: lire(CLE_SON) !== false,
-  ctx: null,
-  contexte() {
-    if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
-    if (this.ctx.state === 'suspended') this.ctx.resume();
-    return this.ctx;
-  },
-  note(freq, debut, duree, type = 'sine', volume = 0.15) {
-    const ctx = this.contexte();
-    const o = ctx.createOscillator(); const g = ctx.createGain();
-    o.type = type; o.frequency.value = freq;
-    g.gain.setValueAtTime(0, ctx.currentTime + debut);
-    g.gain.linearRampToValueAtTime(volume, ctx.currentTime + debut + 0.01);
-    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + debut + duree);
-    o.connect(g).connect(ctx.destination);
-    o.start(ctx.currentTime + debut); o.stop(ctx.currentTime + debut + duree + 0.05);
-  },
-  clic(debut) {
-    const ctx = this.contexte();
-    const buf = ctx.createBuffer(1, ctx.sampleRate * 0.04, ctx.sampleRate);
-    const d = buf.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 3;
-    const s = ctx.createBufferSource(); const f = ctx.createBiquadFilter(); const g = ctx.createGain();
-    s.buffer = buf; f.type = 'bandpass'; f.frequency.value = 1800 + Math.random() * 1500; g.gain.value = 0.5;
-    s.connect(f).connect(g).connect(ctx.destination); s.start(ctx.currentTime + debut);
-  },
-  jouer(nom) {
-    if (!this.actif) return;
-    try {
-      if (nom === 'des') for (let i = 0; i < 7; i++) this.clic(i * 0.08 + Math.random() * 0.03);
-      if (nom === 'critique') [523, 659, 784, 1047].forEach((f, i) => this.note(f, 0.75 + i * 0.09, 0.4, 'triangle'));
-      if (nom === 'echec') [220, 165].forEach((f, i) => this.note(f, 0.75 + i * 0.18, 0.5, 'sawtooth', 0.08));
-      if (nom === 'notif') this.note(880, 0, 0.15, 'sine', 0.08);
-      if (nom === 'chapitre') [196, 262, 330, 392].forEach((f, i) => this.note(f, i * 0.22, 1.2, 'triangle', 0.1));
-      if (nom === 'degats') this.note(140, 0, 0.25, 'square', 0.06);
-      if (nom === 'soin') [660, 880].forEach((f, i) => this.note(f, i * 0.08, 0.3, 'sine', 0.08));
-    } catch { /* audio indisponible */ }
-  }
-};
-
-function majBoutonSon() {
-  const b = $('bouton-son');
-  b.textContent = Son.actif ? '🔊' : '🔇';
-  b.setAttribute('aria-pressed', String(Son.actif));
-  b.title = Son.actif ? 'Couper le son' : 'Activer le son';
-}
-$('bouton-son').addEventListener('click', () => { Son.actif = !Son.actif; ecrire(CLE_SON, Son.actif); majBoutonSon(); Son.jouer('notif'); });
+const Son = { jouer: (nom, delai) => Sons.jouer(nom, delai) };
 
 // =========================================================
 // Fond animé : braises qui montent
@@ -133,9 +86,9 @@ function toast(texte, emoji = '✨') {
 // Écran de connexion
 // =========================================================
 async function init() {
-  majBoutonSon();
   const r = await fetch('/api/campagne');
-  ({ campagne: CAMPAGNE, classes: CLASSES } = await r.json());
+  ({ campagne: CAMPAGNE, classes: CLASSES, sons: SONS } = await r.json());
+  initSons();
   for (const ch of CAMPAGNE.chapitres) for (const a of ch.actes || []) for (const i of a.issues || []) LIBELLES[i.id] = i.label;
   $('titre-campagne').textContent = `— ${CAMPAGNE.titre} —`;
   $('pitch-campagne').textContent = CAMPAGNE.pitch;
@@ -258,7 +211,8 @@ socket.on('disconnect', () => {
 });
 socket.on('etat', majEtat);
 socket.on('memoire', (m) => { memoire = m; if (moi?.role === 'mj') { afficherActe(true); afficherChronique(); } });
-socket.on('journal', ajouterAuJournal);
+socket.on('journal', (e) => { ajouterAuJournal(e); sonPourEntree(e); });
+socket.on('son', ({ nom }) => Sons.jouer(nom));
 
 $('bouton-copier').addEventListener('click', async () => {
   const lien = `${location.origin}/?partie=${encodeURIComponent(moi.code)}`;
@@ -279,6 +233,8 @@ function majEtat(nouvelEtat) {
   $('label-secret').classList.toggle('cache', !estMj);
   if (!estMj) montrerVue('recit');
   afficherChapitre();
+  majSons();
+  afficherEvenements();
   afficherGroupe();
   afficherFiche();
   if (ancienChapitre !== undefined && ancienChapitre !== etat.chapitre && !chargement) carteChapitre();
@@ -305,7 +261,6 @@ function carteChapitre() {
   const carte = $('carte-chapitre');
   carte.classList.remove('cache');
   carte.style.animation = 'none'; void carte.offsetWidth; carte.style.animation = '';
-  Son.jouer('chapitre');
   clearTimeout(carteChapitre.minuteur);
   carteChapitre.minuteur = setTimeout(() => carte.classList.add('cache'), 3200);
   allerA('histoire', true);
@@ -562,17 +517,16 @@ function ajouterAuJournal(e) {
 
   if (e.type === 'systeme') {
     li = el('li', { class: `e-systeme${e.texte.startsWith('📜') ? ' chapitre' : ''}` }, e.texte);
-    if (!chargement && /rejoint/.test(e.texte)) { toast(e.texte, '🍺'); Son.jouer('notif'); }
+    if (!chargement && /rejoint/.test(e.texte)) toast(e.texte, '🍺');
   } else if (e.type === 'message') {
     li = el('li', { class: `e-message${estMoi ? ' moi' : ''}${e.role === 'mj' ? ' mj' : ''}`, style: { '--c': couleur(auteur) } },
       avatar(auteur),
       el('div', { class: 'bulle' }, el('span', { class: 'qui' }, e.auteur, el('span', { class: 'heure' }, heure(e.date))), e.texte));
-    if (!chargement && !estMoi) Son.jouer('notif');
   } else if (e.type === 'narration') {
     li = el('li', { class: 'e-narration' },
       el('p', { class: 'narration-titre' }, '🎙️ Le Maître du Jeu raconte'),
       el('p', { class: 'narration-texte' }, e.texte));
-    if (!chargement && !estMoi) Son.jouer('notif');
+    if (!chargement && !estMoi) Son.jouer('evenement');
   } else if (e.type === 'jet') {
     const detail = e.details.map((d) => d.type === 'fixe'
       ? `${d.signe < 0 ? '−' : '+'}${d.valeur}`
@@ -587,8 +541,26 @@ function ajouterAuJournal(e) {
         el('div', { class: 'detail' }, `${e.expression} → ${detail}  ·  ${heure(e.date)}`)));
     if (!chargement) {
       if (estMoi) animerDe(e);
-      else { toast(`${e.auteur}${e.raison ? ` (${e.raison})` : ''} : ${e.total}${e.special === 'critique' ? ' — CRITIQUE !' : e.special === 'echec' ? ' — échec critique' : ''}`, '🎲'); Son.jouer('notif'); }
+      else toast(`${e.auteur}${e.raison ? ` (${e.raison})` : ''} : ${e.total}${e.special === 'critique' ? ' — CRITIQUE !' : e.special === 'echec' ? ' — échec critique' : ''}`, '🎲');
     }
+  }
+  else if (e.type === 'evenement') {
+    li = el('li', { class: 'e-evenement' },
+      el('p', { class: 'narration-titre' }, `⚡ ${e.titre}`), el('p', { class: 'narration-texte' }, e.texte));
+  } else if (e.type === 'consequence') {
+    const acteur = etat?.joueurs.find((j) => j.nom === e.auteur) || { classe: e.classe };
+    const pv = [e.pv ? `${e.auteur} ${e.pv > 0 ? '+' : ''}${e.pv} PV` : '', e.pvGroupe ? `Groupe ${e.pvGroupe > 0 ? '+' : ''}${e.pvGroupe} PV` : '']
+      .filter(Boolean).join(' · ');
+    li = el('li', { class: `e-consequence${e.reussite === true ? ' reussi' : e.reussite === false ? ' rate' : ''}` },
+      el('div', { class: 'titre-jet' }, `${icone(acteur)} ${e.auteur} : « ${e.choix} »`),
+      e.jet ? el('div', { class: 'detail' }, `🎲 ${e.jet.stat} : ${e.jet.total} (d20 = ${e.jet.naturel}) contre ${e.jet.dd} → `,
+        el('b', {}, e.reussite ? 'Réussite !' : 'Échec…')) : null,
+      el('p', { class: 'narration-texte' }, e.texte),
+      pv ? el('div', { class: 'detail' }, `❤️ ${pv}`) : null);
+    if (!chargement && e.jet) toast(`${e.auteur} : ${e.reussite ? 'réussite' : 'échec'} (${e.jet.total} contre ${e.jet.dd})`, e.reussite ? '✨' : '💥');
+  } else if (e.type === 'fin') {
+    li = el('li', { class: 'e-fin' }, el('p', { class: 'narration-titre' }, `🏁 Fin : ${e.titre}`), el('p', { class: 'narration-texte' }, e.texte),
+      ...(e.epilogues || []).map((t) => el('div', { class: 'detail' }, `• ${t}`)));
   }
   if (!li) return;
   const enBas = journal.scrollHeight - journal.scrollTop - journal.clientHeight < 80;
@@ -631,7 +603,6 @@ $('plus-des').addEventListener('click', () => majNbDes(1));
 
 function lancerDes(expression, raison = '') {
   $('erreur-des').textContent = '';
-  try { if (Son.actif) Son.contexte(); } catch { /* audio indisponible */ } // débloque l'audio au premier clic
   socket.emit('lancer', { expression, raison, secret: $('champ-secret').checked }, (rep) => {
     if (!rep.ok) $('erreur-des').textContent = rep.erreur;
   });
@@ -645,8 +616,6 @@ $('form-des').addEventListener('submit', (ev) => {
 
 // Animation du dé : il tombe, roule, et affiche le résultat.
 function animerDe(e) {
-  Son.jouer('des');
-  if (e.special) setTimeout(() => Son.jouer(e.special), 0);
   if (reduireAnimations) return;
   const scene = $('scene-des');
   const valeur = $('de-valeur');
@@ -708,5 +677,166 @@ function allerA(onglet, silencieux) {
   if (!silencieux) scrollTo({ top: 0 });
 }
 document.querySelectorAll('.nav-mobile button').forEach((b) => b.addEventListener('click', () => allerA(b.dataset.aller)));
+
+// =========================================================
+// Événements à embranchements (choix des joueurs + jets) et fins
+// =========================================================
+function afficherEvenements() {
+  const estMj = moi.role === 'mj';
+  const ch = CAMPAGNE.chapitres[etat.chapitre];
+
+  // Événement en cours : tout le monde le voit, un joueur choisit une action.
+  const boite = $('evenement-actif');
+  const ev = etat.evenementActif;
+  boite.classList.toggle('cache', !ev);
+  if (ev) {
+    const maClasse = etat.joueurs.find((j) => j.id === moi.joueurId)?.classe;
+    boite.replaceChildren(
+      el('p', { class: 'narration-titre' }, '⚡ Événement'),
+      el('h3', { class: 'evenement-titre' }, ev.titre),
+      el('p', { class: 'narration-texte' }, ev.texte),
+      el('p', { class: 'aide' }, estMj ? 'Les joueurs choisissent. Celui qui clique agit et lance le dé.' : 'Que faites-vous ? Celui qui clique agit (et lance le dé si besoin).'),
+      el('div', { class: 'choix' }, ...ev.choix.map((c) => {
+        // Action de classe : seul le joueur de cette classe peut cliquer.
+        const cl = c.classe && CLASSES[c.classe];
+        const bloque = estMj || (cl && maClasse !== c.classe);
+        return el('button', {
+          type: 'button', class: cl ? 'choix-classe' : '', disabled: bloque, style: cl ? { '--c': COULEURS[c.classe] } : null,
+          title: cl ? `Action réservée au ${cl.nom}` : '',
+          onclick: () => socket.emit('choisir', { choix: c.id }, (rep) => { if (!rep.ok) toast(rep.erreur, '⚠️'); })
+        }, cl ? el('strong', {}, `${cl.icone} ${cl.nom} : `) : '', c.texte,
+        c.test ? el('small', {}, ` · jet de ${c.test.stat}, difficulté ${c.test.dd}`) : '');
+      })),
+      ...(estMj ? [el('button', { type: 'button', class: 'bouton-secondaire bouton-mini', onclick: () => socket.emit('annulerEvenement') }, 'Mettre de côté')] : [])
+    );
+  }
+
+  // Fin révélée
+  const finBoite = $('fin-revelee');
+  const fin = etat.fin && CAMPAGNE.fins.find((f) => f.id === etat.fin);
+  finBoite.classList.toggle('cache', !fin);
+  if (fin) finBoite.replaceChildren(el('p', { class: 'narration-titre' }, '🏁 Fin de la campagne'), el('h3', { class: 'evenement-titre' }, fin.titre),
+    el('p', { class: 'narration-texte' }, fin.texte),
+    ...(etat.epilogues.length ? [el('p', { class: 'narration-titre' }, 'Ce qu\'ils sont devenus'), el('ul', {}, ...etat.epilogues.map((t) => el('li', {}, t)))] : []));
+
+  if (!estMj) return;
+  const dispo = new Set(etat.evenementsDisponibles);
+  const items = (ch.evenements || []).map((e) => {
+    const resolu = etat.evenementsResolus.includes(`${etat.chapitre}:${e.id}`);
+    const bloque = !dispo.has(e.id);
+    return el('li', { class: resolu ? 'resolu' : '' },
+      el('span', {}, resolu ? '✔ ' : '⚡ ', e.titre, bloque ? el('small', {}, ' (conditions non remplies)') : ''),
+      el('button', {
+        type: 'button', class: 'bouton-mini', disabled: bloque || !!etat.evenementActif,
+        onclick: () => socket.emit('declencherEvenement', { id: e.id })
+      }, resolu ? 'Rejouer' : 'Déclencher'));
+  });
+  $('liste-evenements').replaceChildren(...(items.length ? items : [el('li', {}, 'Aucun événement pour ce chapitre.')]));
+
+  const suggeree = CAMPAGNE.fins.find((f) => f.id === etat.finSuggeree);
+  $('fin-suggeree').textContent = suggeree ? `Si l'histoire s'arrêtait maintenant, d'après les choix des joueurs : « ${suggeree.titre} ».` : '';
+  $('liste-fins').replaceChildren(...CAMPAGNE.fins.map((f) => el('li', { class: f.id === etat.finSuggeree ? 'suggeree' : '' },
+    el('span', {}, f.id === etat.finSuggeree ? `⭐ ${f.titre}` : f.titre),
+    el('button', { type: 'button', class: 'bouton-mini', onclick: () => { if (confirm(`Révéler la fin « ${f.titre} » à toute la table ?`)) socket.emit('reveler-fin', { id: f.id }); } }, 'Révéler'))));
+
+  const drapeaux = Object.entries(etat.drapeaux);
+  $('liste-drapeaux').replaceChildren(...(drapeaux.length
+    ? drapeaux.map(([k, v]) => el('li', {}, `${k} : ${v}`))
+    : [el('li', {}, 'Rien encore.')]));
+}
+
+// ---------- Sons ----------
+const SON_CLASSE = { guerrier: 'epee', rodeur: 'arc', mage: 'magie', clerc: 'soin', voleur: 'furtif', barde: 'luth' };
+// Mots du texte d'une action → bruitage.
+const MOTS_ACTION = [
+  [/flèche|tirer|viser|\barc\b/i, 'arc'],
+  [/chant|chanson|ballade|luth/i, 'luth'],
+  [/soign|prière|guéri|béni|purifi|déesse|confession/i, 'soin'],
+  [/rituel|magie|bannir|dissiper|rune|runes|grimoire|sortilège/i, 'magie'],
+  [/voler|poches|crochet|cacher|fouiller|piéger|approcher|sans être vu/i, 'furtif'],
+  [/combat|abattre|duel|lame|épée|attaquer|frapper|bras de fer|intercepter|défendre|tenir|retenir|menacer|forcer|se jeter/i, 'epee'],
+  [/porte/i, 'porte'],
+  [/foule|peuple/i, 'foule']
+];
+// Créatures et éléments cités dans un événement → bruitage.
+const MOTS_CREATURES = [
+  [/vharzul|démon/i, 'rugissement'],
+  [/loup/i, 'loup'],
+  [/spectre/i, 'spectre'],
+  [/rat-garou|\brats?\b/i, 'creature'],
+  [/orage|tonnerre/i, 'tonnerre']
+];
+const sonDuTexte = (texte, liste) => liste.find(([re]) => re.test(texte || ''))?.[1];
+
+function sonPourEntree(e) {
+  if (e.type === 'jet') {
+    Sons.jouer('de');
+    if (e.special) Sons.jouer(e.special === 'critique' ? 'critique' : 'echec', 700);
+  } else if (e.type === 'evenement') {
+    Sons.jouer('evenement');
+    const creature = sonDuTexte(`${e.titre} ${e.texte}`, MOTS_CREATURES);
+    if (creature) Sons.jouer(creature, 900);
+  } else if (e.type === 'consequence') {
+    const acteur = etat?.joueurs.find((j) => j.nom === e.auteur);
+    const sonAction = sonDuTexte(e.choix, MOTS_ACTION) || SON_CLASSE[e.classe || acteur?.classe];
+    let t = 0;
+    if (e.jet) { Sons.jouer('de'); t = 750; }
+    if (e.reussite === false) {
+      Sons.jouer('degats', t);
+      if (e.jet?.naturel === 1) Sons.jouer('echec', t + 400);
+    } else {
+      if (sonAction) Sons.jouer(sonAction, t);
+      if (e.jet?.naturel === 20) Sons.jouer('critique', t + 500);
+      const creature = sonDuTexte(e.texte, MOTS_CREATURES);
+      if (creature) Sons.jouer(creature, t + 600);
+    }
+    if ((e.pv || 0) + (e.pvGroupe || 0) < 0 && e.reussite !== false) Sons.jouer('degats', t + 300);
+    if ((e.pv || 0) + (e.pvGroupe || 0) > 0) Sons.jouer('soin', t + 300);
+  } else if (e.type === 'fin') {
+    Sons.jouer('fin');
+  } else if (e.type === 'systeme') {
+    if (e.texte.startsWith('📜')) Sons.jouer('chapitre');
+    else if (e.texte.includes('rejoint la partie')) Sons.jouer('rejoindre');
+  } else if (e.type === 'message') {
+    Sons.jouer('message');
+  }
+}
+
+function ambianceVoulue() {
+  if (!etat || etat.ambiance === 'aucune') return null;
+  if (etat.ambiance && etat.ambiance !== 'auto') return etat.ambiance;
+  return SONS.AMBIANCE_PAR_CHAPITRE[CAMPAGNE.chapitres[etat.chapitre].numero] || null;
+}
+
+function majSons() {
+  const nom = ambianceVoulue();
+  Sons.ambiance(nom);
+  $('son-info').textContent = nom ? `Ambiance : ${SONS.AMBIANCES[nom]}` : 'Pas d\'ambiance';
+  const estMj = moi.role === 'mj';
+  $('table-sons').classList.toggle('cache', !estMj);
+  if (estMj && document.activeElement !== $('choix-ambiance')) $('choix-ambiance').value = etat.ambiance || 'auto';
+}
+
+function initSons() {
+  const r = Sons.reglages();
+  $('son-muet').checked = r.muet;
+  $('son-effets').value = r.effets;
+  $('son-ambiance').value = r.ambiance;
+  const icone = () => { $('icone-son').textContent = Sons.reglages().muet ? '🔇' : '🔊'; };
+  icone();
+  $('son-muet').addEventListener('change', (ev) => { Sons.regler({ muet: ev.target.checked }); icone(); });
+  $('son-effets').addEventListener('input', (ev) => Sons.regler({ effets: Number(ev.target.value) }));
+  $('son-effets').addEventListener('change', () => Sons.jouer('epee'));
+  $('son-ambiance').addEventListener('input', (ev) => Sons.regler({ ambiance: Number(ev.target.value) }));
+
+  // Table du MJ
+  $('choix-ambiance').replaceChildren(
+    el('option', { value: 'auto' }, '🔁 Auto (selon le chapitre)'),
+    ...Object.entries(SONS.AMBIANCES).map(([k, v]) => el('option', { value: k }, v)),
+    el('option', { value: 'aucune' }, '🔇 Silence'));
+  $('choix-ambiance').addEventListener('change', (ev) => socket.emit('ambiance', { nom: ev.target.value }));
+  $('boutons-sons').replaceChildren(...Object.entries(SONS.EFFETS).map(([k, v]) =>
+    el('button', { type: 'button', onclick: () => socket.emit('son', { nom: k }) }, v)));
+}
 
 init();

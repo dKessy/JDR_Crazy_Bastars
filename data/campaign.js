@@ -294,5 +294,10 @@ const CAMPAGNE = {
 // Chaque chapitre reçoit ses actes (phrases du MJ, conseils, issues) depuis data/actes.js.
 const ACTES = require('./actes');
 CAMPAGNE.chapitres.forEach((ch, i) => { ch.actes = ACTES[i] || []; });
+// Événements à embranchements et fins alternatives (voir data/evenements.js).
+const { EVENEMENTS, FINS, EPILOGUES } = require('./evenements');
+for (const ch of CAMPAGNE.chapitres) ch.evenements = EVENEMENTS[ch.numero] || [];
+CAMPAGNE.fins = FINS;
+CAMPAGNE.epilogues = EPILOGUES;
 
 module.exports = { CLASSES, CAMPAGNE };

@@ -8,6 +8,8 @@ const express = require('express');
 const { Server } = require('socket.io');
 const { CLASSES, CAMPAGNE } = require('./data/campaign');
 const { lancer } = require('./dice');
+const scenario = require('./scenario');
+const SONS = require('./data/sons');
 
 const PORT = process.env.PORT || 3000;
 const FICHIER_SAUVEGARDE = process.env.JDR_SAUVEGARDE || path.join(__dirname, 'data', 'rooms.json');
@@ -19,7 +21,7 @@ const server = http.createServer(app);
 const io = new Server(server);
 
 app.use(express.static(path.join(__dirname, 'public')));
-app.get('/api/campagne', (_req, res) => res.json({ campagne: CAMPAGNE, classes: CLASSES }));
+app.get('/api/campagne', (_req, res) => res.json({ campagne: CAMPAGNE, classes: CLASSES, sons: SONS }));
 
 // ---------- État des parties (sauvegardé dans data/rooms.json) ----------
 let parties = {};
@@ -52,6 +54,12 @@ function nettoyer(texte, max = 300) {
 function completerPartie(partie) {
   partie.acte ??= 0;
   partie.chronique ??= []; // ce qui s'est passé à la fin de chaque acte (visible MJ)
+  // Champs du système d'événements à embranchements et des sons.
+  partie.drapeaux ??= {};
+  partie.evenementsResolus ??= [];
+  partie.evenementActif ??= null;
+  partie.fin ??= null;
+  partie.ambiance ??= 'auto';
   return partie;
 }
 
@@ -63,13 +71,13 @@ function obtenirPartie(code) {
 }
 
 // Les drapeaux (choix des actes passés) sont recalculés depuis la chronique.
-function drapeaux(partie) {
+function drapeauxActes(partie) {
   return [...new Set(partie.chronique.flatMap((c) => c.issues))];
 }
 
 // Mémoire de campagne : réservée au MJ (ses notes peuvent contenir des secrets).
 function memoire(partie) {
-  return { drapeaux: drapeaux(partie), chronique: partie.chronique };
+  return { drapeaux: drapeauxActes(partie), chronique: partie.chronique };
 }
 function envoyerMemoire(partie) {
   const mj = Object.values(partie.joueurs).find((j) => j.role === 'mj');
@@ -86,7 +94,42 @@ function etatPublic(partie) {
       id: j.id, nom: j.nom, role: j.role, classe: j.classe,
       pv: j.pv, pvMax: j.pvMax, connecte: j.connecte
     })),
-    journal: partie.journal.filter((e) => !e.secret)
+    journal: partie.journal.filter((e) => !e.secret),
+    drapeaux: partie.drapeaux,
+    evenementsResolus: partie.evenementsResolus,
+    evenementActif: evenementActifPublic(partie),
+    evenementsDisponibles: scenario
+      .evenementsDisponibles(CAMPAGNE.chapitres[partie.chapitre], partie.drapeaux)
+      .map((e) => e.id),
+    finSuggeree: scenario.finSuggeree(CAMPAGNE.fins, partie.drapeaux)?.id || null,
+    fin: partie.fin,
+    ambiance: partie.ambiance,
+    epilogues: partie.epilogues || []
+  };
+}
+
+function classesPresentes(partie) {
+  return new Set(Object.values(partie.joueurs).filter((j) => j.classe).map((j) => j.classe));
+}
+
+function trouverEvenement(chapitreIndex, id) {
+  const ch = CAMPAGNE.chapitres[chapitreIndex];
+  return ch && (ch.evenements || []).find((e) => e.id === id);
+}
+
+// L'événement en cours, avec son texte adapté aux actions passées et les choix encore possibles.
+function evenementActifPublic(partie) {
+  const actif = partie.evenementActif;
+  const ev = actif && trouverEvenement(actif.chapitre, actif.id);
+  if (!ev) return null;
+  return {
+    chapitre: actif.chapitre,
+    id: ev.id,
+    titre: ev.titre,
+    texte: scenario.texteEvenement(ev, partie.drapeaux),
+    choix: scenario.choixDisponibles(ev, partie.drapeaux, classesPresentes(partie)).map((c) => ({
+      id: c.id, texte: c.texte, test: c.test || null, classe: c.classe || null
+    }))
   };
 }
 
@@ -259,6 +302,88 @@ io.on('connection', (socket) => {
     const texte = nettoyer(donnees.texte, 3000);
     if (!joueur || joueur.role !== 'mj' || !texte) return;
     ajouterJournal(partie, { type: 'narration', auteur: joueur.nom, auteurId: joueur.id, role: 'mj', texte });
+  });
+
+  // ---------- Événements à embranchements ----------
+  socket.on('declencherEvenement', (donnees = {}) => {
+    const { partie, joueur } = contexte();
+    if (!joueur || joueur.role !== 'mj') return;
+    const ev = trouverEvenement(partie.chapitre, donnees.id);
+    if (!ev || !scenario.conditionRemplie(ev, partie.drapeaux)) return;
+    partie.evenementActif = { chapitre: partie.chapitre, id: ev.id };
+    ajouterJournal(partie, {
+      type: 'evenement', titre: ev.titre, texte: scenario.texteEvenement(ev, partie.drapeaux)
+    });
+    diffuserEtat(partie);
+  });
+
+  socket.on('annulerEvenement', () => {
+    const { partie, joueur } = contexte();
+    if (!joueur || joueur.role !== 'mj' || !partie.evenementActif) return;
+    partie.evenementActif = null;
+    ajouterJournal(partie, { type: 'systeme', texte: "Le MJ met l'événement de côté." });
+    diffuserEtat(partie);
+  });
+
+  socket.on('choisir', (donnees = {}, repondre = () => {}) => {
+    const { partie, joueur } = contexte();
+    if (!joueur) return repondre({ ok: false, erreur: "Rejoins une partie d'abord." });
+    const actif = partie.evenementActif;
+    const ev = actif && trouverEvenement(actif.chapitre, actif.id);
+    if (!ev) return repondre({ ok: false, erreur: "Aucun événement en cours." });
+    const choix = scenario.choixDisponibles(ev, partie.drapeaux, classesPresentes(partie)).find((c) => c.id === donnees.choix);
+    if (!choix) return repondre({ ok: false, erreur: 'Ce choix n\'est pas possible.' });
+    if (choix.classe && joueur.classe !== choix.classe) {
+      return repondre({ ok: false, erreur: `Seul le ${CLASSES[choix.classe].nom} peut faire ça.` });
+    }
+
+    const stats = joueur.classe ? CLASSES[joueur.classe].stats : null;
+    const res = scenario.resoudreChoix(choix, stats);
+    const effets = res.effets || {};
+
+    Object.assign(partie.drapeaux, effets.drapeaux || {});
+    const pvChange = (j, delta) => { j.pv = Math.max(0, Math.min(j.pvMax, j.pv + delta)); };
+    if (effets.pv && joueur.role === 'joueur') pvChange(joueur, effets.pv);
+    if (effets.pvGroupe) Object.values(partie.joueurs).filter((j) => j.role === 'joueur').forEach((j) => pvChange(j, effets.pvGroupe));
+
+    partie.evenementsResolus.push(`${actif.chapitre}:${ev.id}`);
+    partie.evenementActif = null;
+    ajouterJournal(partie, {
+      type: 'consequence', auteur: joueur.nom, classe: choix.classe || null, choix: choix.texte, evenement: ev.titre,
+      reussite: res.reussite, jet: res.jet, texte: res.texte,
+      pv: effets.pv && joueur.role === 'joueur' ? effets.pv : null, pvGroupe: effets.pvGroupe || null
+    });
+    repondre({ ok: true });
+    diffuserEtat(partie);
+  });
+
+  socket.on('reveler-fin', (donnees = {}) => {
+    const { partie, joueur } = contexte();
+    if (!joueur || joueur.role !== 'mj') return;
+    const fin = CAMPAGNE.fins.find((f) => f.id === donnees.id);
+    if (!fin) return;
+    partie.fin = fin.id;
+    partie.epilogues = scenario.epiloguesApplicables(CAMPAGNE.epilogues, partie.drapeaux);
+    ajouterJournal(partie, { type: 'fin', titre: fin.titre, texte: fin.texte, epilogues: partie.epilogues });
+    diffuserEtat(partie);
+  });
+
+  // ---------- Sons ----------
+  // Le MJ choisit l'ambiance : « auto » (selon le chapitre), une ambiance précise ou « aucune ».
+  socket.on('ambiance', (donnees = {}) => {
+    const { partie, joueur } = contexte();
+    if (!joueur || joueur.role !== 'mj') return;
+    const nom = String(donnees.nom || '');
+    if (nom !== 'auto' && nom !== 'aucune' && !SONS.AMBIANCES[nom]) return;
+    partie.ambiance = nom;
+    diffuserEtat(partie);
+  });
+
+  // Le MJ déclenche un bruitage chez tout le monde.
+  socket.on('son', (donnees = {}) => {
+    const { partie, joueur } = contexte();
+    if (!joueur || joueur.role !== 'mj' || !SONS.EFFETS[donnees.nom]) return;
+    io.to(partie.code).emit('son', { nom: donnees.nom });
   });
 
   socket.on('pv', (donnees = {}) => {
