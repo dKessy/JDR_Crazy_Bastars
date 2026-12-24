@@ -185,10 +185,17 @@ function afficherEvenements() {
       el('h3', {}, `⚡ ${ev.titre}`),
       el('p', {}, ev.texte),
       el('p', {}, el('small', {}, 'Que faites-vous ? Le joueur qui clique agit (et lance le dé si besoin).')),
-      el('div', { class: 'choix' }, ...ev.choix.map((c) => el('button', {
-        type: 'button',
-        onclick: () => socket.emit('choisir', { choix: c.id }, (rep) => { if (!rep.ok) alert(rep.erreur); })
-      }, c.texte, c.test ? el('small', {}, ` — jet de ${c.test.stat}, difficulté ${c.test.dd}`) : ''))),
+      el('div', { class: 'choix' }, ...ev.choix.map((c) => {
+        // Action de classe : seul le joueur de cette classe peut cliquer.
+        const cl = c.classe && CLASSES[c.classe];
+        const pasPourMoi = cl && moi.role !== 'mj' && etat.joueurs.find((j) => j.id === moi.joueurId)?.classe !== c.classe;
+        return el('button', {
+          type: 'button', class: cl ? 'choix-classe' : '', disabled: pasPourMoi || (cl && moi.role === 'mj'),
+          title: cl ? `Action réservée au ${cl.nom}` : '',
+          onclick: () => socket.emit('choisir', { choix: c.id }, (rep) => { if (!rep.ok) alert(rep.erreur); })
+        }, cl ? el('strong', {}, `${cl.icone} ${cl.nom} : `) : '', c.texte,
+        c.test ? el('small', {}, ` — jet de ${c.test.stat}, difficulté ${c.test.dd}`) : '');
+      })),
       ...(estMj ? [el('p', {}, el('button', { type: 'button', onclick: () => socket.emit('annulerEvenement') }, 'Mettre de côté'))] : [])
     );
   }
@@ -197,7 +204,8 @@ function afficherEvenements() {
   const finBoite = $('fin-revelee');
   const fin = etat.fin && CAMPAGNE.fins.find((f) => f.id === etat.fin);
   finBoite.classList.toggle('cache', !fin);
-  if (fin) finBoite.replaceChildren(el('h3', {}, `🏁 Fin : ${fin.titre}`), el('p', {}, fin.texte));
+  if (fin) finBoite.replaceChildren(el('h3', {}, `🏁 Fin : ${fin.titre}`), el('p', {}, fin.texte),
+    ...(etat.epilogues.length ? [el('h3', {}, 'Ce qu\'ils sont devenus'), el('ul', {}, ...etat.epilogues.map((t) => el('li', {}, t)))] : []));
 
   // Panneau MJ
   $('zone-mj-evenements').classList.toggle('cache', !estMj);
@@ -329,10 +337,11 @@ function ajouterAuJournal(e) {
     const pv = [e.pv ? `${e.auteur} ${e.pv > 0 ? '+' : ''}${e.pv} PV` : '', e.pvGroupe ? `Groupe ${e.pvGroupe > 0 ? '+' : ''}${e.pvGroupe} PV` : '']
       .filter(Boolean).join(' · ');
     li = el('li', { class: 'consequence' }, el('span', { class: 'heure' }, heure(e.date)),
-      el('span', { class: 'auteur' }, `${e.auteur} : `), `« ${e.choix} »`, jet,
+      el('span', { class: 'auteur' }, `${e.classe && CLASSES[e.classe] ? CLASSES[e.classe].icone + ' ' : ''}${e.auteur} : `), `« ${e.choix} »`, jet,
       el('div', {}, e.texte), pv ? el('div', { class: 'detail' }, pv) : null);
   } else if (e.type === 'fin') {
-    li = el('li', { class: 'fin-log' }, el('strong', {}, `🏁 Fin : ${e.titre}`), el('div', {}, e.texte));
+    li = el('li', { class: 'fin-log' }, el('strong', {}, `🏁 Fin : ${e.titre}`), el('div', {}, e.texte),
+      ...(e.epilogues || []).map((t) => el('div', { class: 'detail' }, `• ${t}`)));
   }
   if (!li) return;
   const enBas = journal.scrollHeight - journal.scrollTop - journal.clientHeight < 40;

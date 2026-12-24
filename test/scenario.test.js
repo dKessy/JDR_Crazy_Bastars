@@ -3,6 +3,7 @@ const assert = require('node:assert');
 const { CAMPAGNE } = require('../data/campaign');
 const s = require('../scenario');
 
+const { CLASSES } = require('../data/campaign');
 const STATS = ['FOR', 'DEX', 'CON', 'INT', 'SAG', 'CHA'];
 
 // Tous les drapeaux qu'un choix peut poser.
@@ -26,14 +27,15 @@ test('chaque chapitre a au moins un événement, chaque choix est complet', () =
           assert.ok(c.resultat?.texte, `${ev.id}/${c.id} résultat`);
         }
       }
-      // Au moins un choix toujours disponible (sans condition) pour ne jamais bloquer.
-      assert.ok(ev.choix.some((c) => !c.si), `${ev.id} : un choix sans condition`);
+      // Au moins un choix toujours disponible (sans condition ni classe) pour ne jamais bloquer.
+      assert.ok(ev.choix.some((c) => !c.si && !c.classe), `${ev.id} : un choix ouvert à tous`);
+      for (const c of ev.choix) if (c.classe) assert.ok(CLASSES[c.classe], `${ev.id}/${c.id} classe inconnue`);
     }
   }
 });
 
 test('les conditions ne parlent que de drapeaux qui existent', () => {
-  const objets = [...CAMPAGNE.fins];
+  const objets = [...CAMPAGNE.fins, ...CAMPAGNE.epilogues];
   for (const ch of CAMPAGNE.chapitres) for (const ev of ch.evenements) {
     objets.push(ev, ...ev.choix, ...(ev.variantes || []));
   }
@@ -81,4 +83,36 @@ test('un jet de test donne réussite ou échec avec le bon texte', () => {
     vus.add(r.reussite);
   }
   assert.ok(vus.has(true) && vus.has(false));
+});
+
+test('chaque classe a au moins une action à elle dans chaque chapitre', () => {
+  for (const ch of CAMPAGNE.chapitres) {
+    const classes = new Set(ch.evenements.flatMap((ev) => ev.choix.map((c) => c.classe).filter(Boolean)));
+    for (const cle of Object.keys(CLASSES)) assert.ok(classes.has(cle), `chapitre ${ch.numero} : rien pour ${cle}`);
+  }
+});
+
+test('ce que posent les actions de classe a une conséquence plus tard', () => {
+  const lus = new Set();
+  const objets = [...CAMPAGNE.fins, ...CAMPAGNE.epilogues];
+  for (const ch of CAMPAGNE.chapitres) for (const ev of ch.evenements) objets.push(ev, ...ev.choix, ...(ev.variantes || []));
+  for (const o of objets) for (const d of [...Object.keys(o.si || {}), ...Object.keys(o.sauf || {})]) lus.add(d);
+  for (const ch of CAMPAGNE.chapitres) for (const ev of ch.evenements) for (const c of ev.choix.filter((x) => x.classe)) {
+    for (const r of [c.resultat, c.reussite, c.echec]) for (const d of Object.keys(r?.effets?.drapeaux || {})) {
+      assert.ok(lus.has(d), `${ev.id}/${c.id} pose « ${d} » mais rien ne l'utilise ensuite`);
+    }
+  }
+});
+
+test('les actions de classe absentes sont cachées', () => {
+  const ev = CAMPAGNE.chapitres[0].evenements[0];
+  const ids = s.choixDisponibles(ev, {}, new Set(['mage'])).map((c) => c.id);
+  assert.ok(ids.includes('m-rune'));
+  assert.ok(!ids.includes('v-poches'));
+});
+
+test('les épilogues suivent les actes', () => {
+  const txt = s.epiloguesApplicables(CAMPAGNE.epilogues, { pardonRodeur: true, morvakLibere: true });
+  assert.ok(txt.some((t) => t.includes('pardon')));
+  assert.ok(!txt.some((t) => t.includes('gardien de Chênegris')), 'pas de doublon Morvak');
 });

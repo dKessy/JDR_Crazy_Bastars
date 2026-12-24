@@ -10,8 +10,10 @@ function conditionRemplie(objet, drapeaux = {}) {
     !Object.entries(sauf).some(([k, v]) => drapeaux[k] === v);
 }
 
-function choixDisponibles(evenement, drapeaux) {
-  return evenement.choix.filter((c) => conditionRemplie(c, drapeaux));
+// classesPresentes (optionnel) : les actions de classe ne sont proposées que si la classe est à la table.
+function choixDisponibles(evenement, drapeaux, classesPresentes) {
+  return evenement.choix.filter((c) => conditionRemplie(c, drapeaux) &&
+    (!c.classe || !classesPresentes || classesPresentes.has(c.classe)));
 }
 
 function evenementsDisponibles(chapitre, drapeaux) {
@@ -39,4 +41,9 @@ function finSuggeree(fins, drapeaux) {
   return fins.find((f) => conditionRemplie(f, drapeaux)) || null;
 }
 
-module.exports = { conditionRemplie, choixDisponibles, evenementsDisponibles, texteEvenement, resoudreChoix, finSuggeree };
+// Ce que sont devenus les personnages, selon les actes du groupe.
+function epiloguesApplicables(epilogues, drapeaux) {
+  return (epilogues || []).filter((e) => conditionRemplie(e, drapeaux)).map((e) => e.texte);
+}
+
+module.exports = { epiloguesApplicables, conditionRemplie, choixDisponibles, evenementsDisponibles, texteEvenement, resoudreChoix, finSuggeree };

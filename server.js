@@ -76,8 +76,13 @@ function etatPublic(partie) {
       .evenementsDisponibles(CAMPAGNE.chapitres[partie.chapitre], partie.drapeaux)
       .map((e) => e.id),
     finSuggeree: scenario.finSuggeree(CAMPAGNE.fins, partie.drapeaux)?.id || null,
-    fin: partie.fin
+    fin: partie.fin,
+    epilogues: partie.epilogues || []
   };
+}
+
+function classesPresentes(partie) {
+  return new Set(Object.values(partie.joueurs).filter((j) => j.classe).map((j) => j.classe));
 }
 
 function trouverEvenement(chapitreIndex, id) {
@@ -95,8 +100,8 @@ function evenementActifPublic(partie) {
     id: ev.id,
     titre: ev.titre,
     texte: scenario.texteEvenement(ev, partie.drapeaux),
-    choix: scenario.choixDisponibles(ev, partie.drapeaux).map((c) => ({
-      id: c.id, texte: c.texte, test: c.test || null
+    choix: scenario.choixDisponibles(ev, partie.drapeaux, classesPresentes(partie)).map((c) => ({
+      id: c.id, texte: c.texte, test: c.test || null, classe: c.classe || null
     }))
   };
 }
@@ -247,8 +252,11 @@ io.on('connection', (socket) => {
     const actif = partie.evenementActif;
     const ev = actif && trouverEvenement(actif.chapitre, actif.id);
     if (!ev) return repondre({ ok: false, erreur: "Aucun événement en cours." });
-    const choix = scenario.choixDisponibles(ev, partie.drapeaux).find((c) => c.id === donnees.choix);
+    const choix = scenario.choixDisponibles(ev, partie.drapeaux, classesPresentes(partie)).find((c) => c.id === donnees.choix);
     if (!choix) return repondre({ ok: false, erreur: 'Ce choix n\'est pas possible.' });
+    if (choix.classe && joueur.classe !== choix.classe) {
+      return repondre({ ok: false, erreur: `Seul le ${CLASSES[choix.classe].nom} peut faire ça.` });
+    }
 
     const stats = joueur.classe ? CLASSES[joueur.classe].stats : null;
     const res = scenario.resoudreChoix(choix, stats);
@@ -262,7 +270,7 @@ io.on('connection', (socket) => {
     partie.evenementsResolus.push(`${actif.chapitre}:${ev.id}`);
     partie.evenementActif = null;
     ajouterJournal(partie, {
-      type: 'consequence', auteur: joueur.nom, choix: choix.texte, evenement: ev.titre,
+      type: 'consequence', auteur: joueur.nom, classe: choix.classe || null, choix: choix.texte, evenement: ev.titre,
       reussite: res.reussite, jet: res.jet, texte: res.texte,
       pv: effets.pv && joueur.role === 'joueur' ? effets.pv : null, pvGroupe: effets.pvGroupe || null
     });
@@ -276,7 +284,8 @@ io.on('connection', (socket) => {
     const fin = CAMPAGNE.fins.find((f) => f.id === donnees.id);
     if (!fin) return;
     partie.fin = fin.id;
-    ajouterJournal(partie, { type: 'fin', titre: fin.titre, texte: fin.texte });
+    partie.epilogues = scenario.epiloguesApplicables(CAMPAGNE.epilogues, partie.drapeaux);
+    ajouterJournal(partie, { type: 'fin', titre: fin.titre, texte: fin.texte, epilogues: partie.epilogues });
     diffuserEtat(partie);
   });
 

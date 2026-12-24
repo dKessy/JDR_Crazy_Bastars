@@ -10,7 +10,11 @@ Site pour jouer une campagne de jeu de rôle **médiéval fantastique** (style D
 - ⚡ **Événements à embranchements** : le MJ déclenche un événement, un joueur choisit une action
   (avec jet de caractéristique contre une difficulté). La réussite ou l'échec change la suite :
   nouveaux choix, événements qui apparaissent, textes qui varient, PV perdus…
-- 🏁 **9 fins alternatives + 1 fin d'échec**, calculées selon les choix faits pendant la campagne.
+- 🧙 **Actions de classe** : chaque classe a ses propres actions à chaque chapitre (seul le joueur de
+  cette classe peut les choisir ; elles sont cachées si la classe n'est pas à la table). Leurs conséquences
+  reviennent plus tard dans l'histoire : nouveaux choix, alliés qui arrivent au combat final, textes qui changent.
+- 🏁 **10 fins alternatives + 1 fin d'échec**, calculées selon les choix faits pendant la campagne,
+  suivies d'un **épilogue** qui raconte ce que sont devenus les PNJ et les héros selon leurs actes.
 - 🎲 **Lanceur de dés** tiré sur le serveur (anti-triche) : d4 à d100, expressions comme `2d6+1d4+3`, critiques/échecs sur d20, **jets secrets** pour le MJ.
 - 💬 **Journal partagé** : jets, messages et événements en temps réel.
 - ❤️ **Fiche de personnage** : stats, bouton de jet de caractéristique, capacités, équipement, PV, notes perso.

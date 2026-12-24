@@ -182,3 +182,7 @@ fieldset { border: 1px solid var(--bord); border-radius: var(--rayon); padding: 
 .adaptation { margin-top: 1rem; }
 .adaptation summary { cursor: pointer; font-family: 'Cinzel', serif; }
 .accroche { font-style: italic; border-left: 3px solid var(--rouge); padding-left: .5rem; }
+
+.evenement .choix button.choix-classe { border-left: 4px solid var(--or); }
+.evenement .choix button:disabled { opacity: .45; }
+.fin-revelee ul { padding-left: 1.2rem; margin: .3rem 0; }

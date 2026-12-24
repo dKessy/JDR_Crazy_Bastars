@@ -74,9 +74,12 @@ test('événement : déclenché par le MJ, choisi par un joueur, conséquences a
   const etatEv = new Promise((r) => j.on('etat', (e) => e.evenementActif && r(e)));
   mj.emit('declencherEvenement', { id: 'accusation' });
   const e = await etatEv;
-  assert.equal(e.evenementActif.choix.length, 3);
+  // 3 choix ouverts à tous + l'action du barde (seule classe présente)
+  assert.deepEqual(e.evenementActif.choix.map((c) => c.id), ['negocier', 'fuir', 'rendre', 'b-chanson']);
 
   assert.equal((await emettre(j, 'choisir', { choix: 'inexistant' })).ok, false);
+  assert.equal((await emettre(j, 'choisir', { choix: 'm-rune' })).ok, false, 'action du mage absente');
+  assert.equal((await emettre(mj, 'choisir', { choix: 'b-chanson' })).ok, false, 'le MJ ne joue pas le barde');
   assert.ok((await emettre(j, 'choisir', { choix: 'rendre' })).ok);
   assert.equal(parties.EVT.drapeaux.indiceRune, true);
   assert.equal(parties.EVT.evenementActif, null);
