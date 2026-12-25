@@ -31,7 +31,10 @@ try {
   console.error('Sauvegarde illisible, on repart de zéro :', e.message);
 }
 // Au redémarrage, personne n'est encore connecté.
-for (const p of Object.values(parties)) for (const j of Object.values(p.joueurs)) { j.connecte = false; delete j.socketId; }
+for (const p of Object.values(parties)) {
+  for (const j of Object.values(p.joueurs)) { j.connecte = false; delete j.socketId; }
+  completerPartie(p);
+}
 
 let minuteurSauvegarde = null;
 function sauvegarder() {
@@ -47,18 +50,38 @@ function nettoyer(texte, max = 300) {
   return String(texte ?? '').trim().slice(0, max);
 }
 
+// Ajoute les champs récents aux parties sauvegardées avec une ancienne version.
+function completerPartie(partie) {
+  partie.acte ??= 0;
+  partie.chronique ??= []; // ce qui s'est passé à la fin de chaque acte (visible MJ)
+  // Champs du système d'événements à embranchements et des sons.
+  partie.drapeaux ??= {};
+  partie.evenementsResolus ??= [];
+  partie.evenementActif ??= null;
+  partie.fin ??= null;
+  partie.ambiance ??= 'auto';
+  return partie;
+}
+
 function obtenirPartie(code) {
   if (!parties[code]) {
-    parties[code] = { code, creeLe: Date.now(), chapitre: 0, joueurs: {}, journal: [] };
+    parties[code] = { code, creeLe: Date.now(), chapitre: 0, acte: 0, joueurs: {}, journal: [], chronique: [] };
   }
-  const p = parties[code];
-  // Champs du système d'événements (ajoutés aussi aux anciennes sauvegardes).
-  p.drapeaux ??= {};
-  p.evenementsResolus ??= [];
-  p.evenementActif ??= null;
-  p.fin ??= null;
-  p.ambiance ??= 'auto';
-  return p;
+  return completerPartie(parties[code]);
+}
+
+// Les drapeaux (choix des actes passés) sont recalculés depuis la chronique.
+function drapeauxActes(partie) {
+  return [...new Set(partie.chronique.flatMap((c) => c.issues))];
+}
+
+// Mémoire de campagne : réservée au MJ (ses notes peuvent contenir des secrets).
+function memoire(partie) {
+  return { drapeaux: drapeauxActes(partie), chronique: partie.chronique };
+}
+function envoyerMemoire(partie) {
+  const mj = Object.values(partie.joueurs).find((j) => j.role === 'mj');
+  if (mj?.socketId) io.to(mj.socketId).emit('memoire', memoire(partie));
 }
 
 // Ce que les clients voient (on ne montre pas les jets secrets du MJ).
@@ -66,6 +89,7 @@ function etatPublic(partie) {
   return {
     code: partie.code,
     chapitre: partie.chapitre,
+    acte: partie.acte,
     joueurs: Object.values(partie.joueurs).map((j) => ({
       id: j.id, nom: j.nom, role: j.role, classe: j.classe,
       pv: j.pv, pvMax: j.pvMax, connecte: j.connecte
@@ -199,7 +223,7 @@ io.on('connection', (socket) => {
 
     const etat = etatPublic(partie);
     if (joueur.role === 'mj') etat.journal = partie.journal; // le MJ voit aussi ses jets secrets
-    repondre({ ok: true, joueurId: joueur.id, notes: joueur.notes, etat });
+    repondre({ ok: true, joueurId: joueur.id, notes: joueur.notes, etat, memoire: joueur.role === 'mj' ? memoire(partie) : null });
     diffuserEtat(partie);
   });
 
@@ -210,7 +234,7 @@ io.on('connection', (socket) => {
       const resultat = lancer(donnees.expression);
       const secret = joueur.role === 'mj' && !!donnees.secret;
       ajouterJournal(partie, {
-        type: 'jet', auteur: joueur.nom, classe: joueur.classe, secret,
+        type: 'jet', auteur: joueur.nom, auteurId: joueur.id, classe: joueur.classe, role: joueur.role, secret,
         raison: nettoyer(donnees.raison, 60), ...resultat
       });
       repondre({ ok: true });
@@ -223,7 +247,7 @@ io.on('connection', (socket) => {
     const { partie, joueur } = contexte();
     const texte = nettoyer(donnees.texte, 500);
     if (!joueur || !texte) return;
-    ajouterJournal(partie, { type: 'message', auteur: joueur.nom, classe: joueur.classe, role: joueur.role, texte });
+    ajouterJournal(partie, { type: 'message', auteur: joueur.nom, auteurId: joueur.id, classe: joueur.classe, role: joueur.role, texte });
   });
 
   socket.on('chapitre', (donnees = {}) => {
@@ -232,9 +256,61 @@ io.on('connection', (socket) => {
     const index = Number(donnees.index);
     if (!Number.isInteger(index) || index < 0 || index >= CAMPAGNE.chapitres.length) return;
     partie.chapitre = index;
+    partie.acte = 0;
     const ch = CAMPAGNE.chapitres[index];
     ajouterJournal(partie, { type: 'systeme', texte: `📜 Chapitre ${ch.numero} : ${ch.titre}` });
     diffuserEtat(partie);
+  });
+
+  // Le MJ se déplace librement entre les actes du chapitre.
+  socket.on('acte', (donnees = {}) => {
+    const { partie, joueur } = contexte();
+    if (!joueur || joueur.role !== 'mj') return;
+    const index = Number(donnees.index);
+    const actes = CAMPAGNE.chapitres[partie.chapitre].actes;
+    if (!Number.isInteger(index) || index < 0 || index >= actes.length || index === partie.acte) return;
+    partie.acte = index;
+    ajouterJournal(partie, { type: 'systeme', texte: `🎭 Acte ${index + 1}` });
+    diffuserEtat(partie);
+  });
+
+  // Fin d'un acte : le MJ note ce qui s'est passé, ce qui adapte les actes suivants.
+  socket.on('conclure', (donnees = {}, repondre = () => {}) => {
+    const { partie, joueur } = contexte();
+    if (!joueur || joueur.role !== 'mj') return repondre({ ok: false, erreur: 'Réservé au MJ.' });
+    const actes = CAMPAGNE.chapitres[partie.chapitre].actes;
+    const acte = actes[partie.acte];
+    if (!acte) return repondre({ ok: false, erreur: 'Acte introuvable.' });
+    const permises = new Set(acte.issues.map((i) => i.id));
+    const issues = [...new Set(Array.isArray(donnees.issues) ? donnees.issues : [])].filter((i) => permises.has(i));
+    // Si l'acte a déjà été conclu, on remplace l'ancienne conclusion.
+    partie.chronique = partie.chronique.filter((c) => !(c.chapitre === partie.chapitre && c.acte === partie.acte));
+    partie.chronique.push({ chapitre: partie.chapitre, acte: partie.acte, titre: acte.titre, issues, note: nettoyer(donnees.note, 2000), date: Date.now() });
+    const dernier = partie.acte >= actes.length - 1;
+    if (!dernier) {
+      partie.acte += 1;
+      ajouterJournal(partie, { type: 'systeme', texte: `🎭 Acte ${partie.acte + 1}` });
+    }
+    repondre({ ok: true, finChapitre: dernier });
+    diffuserEtat(partie);
+    envoyerMemoire(partie);
+  });
+
+  // Annuler une conclusion (erreur du MJ) : les drapeaux sont recalculés.
+  socket.on('annuler-conclusion', (donnees = {}) => {
+    const { partie, joueur } = contexte();
+    if (!joueur || joueur.role !== 'mj') return;
+    partie.chronique = partie.chronique.filter((c) => !(c.chapitre === Number(donnees.chapitre) && c.acte === Number(donnees.acte)));
+    sauvegarder();
+    envoyerMemoire(partie);
+  });
+
+  // Le MJ affiche aux joueurs la phrase qu'il vient de dire.
+  socket.on('narration', (donnees = {}) => {
+    const { partie, joueur } = contexte();
+    const texte = nettoyer(donnees.texte, 3000);
+    if (!joueur || joueur.role !== 'mj' || !texte) return;
+    ajouterJournal(partie, { type: 'narration', auteur: joueur.nom, auteurId: joueur.id, role: 'mj', texte });
   });
 
   // ---------- Événements à embranchements ----------

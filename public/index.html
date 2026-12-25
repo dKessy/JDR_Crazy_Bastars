@@ -2,55 +2,72 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0e0b10">
   <title>Crazy Bastards – Table de JDR</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=EB+Garamond:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Cinzel+Decorative:wght@700;900&family=MedievalSharp&family=EB+Garamond:ital,wght@0,400;0,600;1,400&family=Alegreya+Sans:wght@400;500;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <canvas id="braises" aria-hidden="true"></canvas>
+
   <!-- ========== Écran de connexion ========== -->
   <main id="ecran-connexion" class="ecran">
-    <header class="titre-principal">
-      <h1>Crazy Bastards</h1>
-      <p class="sous-titre" id="titre-campagne">Table de jeu de rôle</p>
+    <header class="hero">
+      <p class="sur-titre">⚜ Taverne du Bâtard Fou · Table de jeu de rôle ⚜</p>
+      <h1 class="logo">Crazy Bastards</h1>
+      <p class="sous-titre" id="titre-campagne"></p>
+      <div class="ornement" aria-hidden="true"><span></span>❦<span></span></div>
+      <p class="pitch" id="pitch-campagne"></p>
     </header>
 
-    <form id="form-connexion" class="carte parchemin">
-      <p class="pitch" id="pitch-campagne"></p>
+    <form id="form-connexion" class="verre panneau-connexion" novalidate>
+      <div class="champs">
+        <label class="champ">
+          <span>Ton nom</span>
+          <input id="champ-nom" required maxlength="30" placeholder="Ex. : Gromdal" autocomplete="nickname">
+        </label>
+        <label class="champ">
+          <span>Code de la partie</span>
+          <div class="avec-bouton">
+            <input id="champ-code" required maxlength="20" placeholder="Ex. : TAVERNE42" autocomplete="off">
+            <button type="button" id="bouton-code-aleatoire" class="bouton-icone" title="Générer un code" aria-label="Générer un code de partie">🎲</button>
+          </div>
+        </label>
+      </div>
 
-      <label>Ton nom
-        <input id="champ-nom" required maxlength="30" placeholder="Ex. : Gromdal">
-      </label>
-      <label>Code de la partie
-        <input id="champ-code" required maxlength="20" placeholder="Ex. : TAVERNE42">
-      </label>
-
-      <fieldset class="choix-role">
-        <legend>Rôle</legend>
-        <label><input type="radio" name="role" value="joueur" checked> Joueur</label>
-        <label><input type="radio" name="role" value="mj"> Maître du Jeu</label>
-      </fieldset>
+      <div class="segment" role="radiogroup" aria-label="Rôle">
+        <label><input type="radio" name="role" value="joueur" checked><span>⚔️ Joueur</span></label>
+        <label><input type="radio" name="role" value="mj"><span>👑 Maître du Jeu</span></label>
+      </div>
 
       <fieldset id="choix-classe">
-        <legend>Choisis ta classe</legend>
+        <legend>Choisis ta classe <small id="places-restantes"></small></legend>
         <div id="grille-classes" class="grille-classes"></div>
       </fieldset>
 
       <p id="erreur-connexion" class="erreur" role="alert"></p>
-      <button type="submit" class="bouton-principal">Entrer dans la taverne</button>
+      <button type="submit" class="bouton-principal grand" id="bouton-entrer">Entrer dans la taverne</button>
     </form>
   </main>
 
   <!-- ========== Table de jeu ========== -->
   <main id="ecran-table" class="ecran cache">
-    <header class="barre-haut">
-      <h1>Crazy Bastards</h1>
-      <div class="barre-droite">
-        <span id="info-partie"></span>
+    <header class="barre-haut verre">
+      <div class="marque">
+        <span class="logo petit">Crazy Bastards</span>
+        <span class="etat-connexion" id="etat-connexion" title="Connecté"></span>
+      </div>
+      <div class="progression" aria-label="Progression de la campagne">
+        <ol id="frise-chapitres" class="frise"></ol>
+      </div>
+      <div class="actions-haut">
+        <button type="button" class="pilule" id="bouton-copier" title="Copier le lien d'invitation">🔗 <span id="code-partie"></span></button>
         <details class="reglages-son" id="reglages-son">
-          <summary id="icone-son" title="Réglages du son">🔊</summary>
+          <summary id="icone-son" class="bouton-icone" title="Réglages du son">🔊</summary>
           <div class="panneau-son">
             <label class="ligne-son"><input type="checkbox" id="son-muet"> Couper le son</label>
             <label>Bruitages <input type="range" id="son-effets" min="0" max="1" step="0.05"></label>
@@ -61,99 +78,190 @@
       </div>
     </header>
 
-    <div class="table">
+    <div class="table" id="table">
       <!-- Histoire -->
-      <section class="colonne carte parchemin" id="panneau-histoire">
-        <h2 id="chapitre-titre"></h2>
-        <p id="chapitre-intro" class="intro"></p>
-        <h3>Objectifs</h3>
-        <ul id="chapitre-objectifs"></ul>
-        <div id="fin-revelee" class="fin-revelee cache"></div>
-        <div id="evenement-actif" class="evenement cache" aria-live="polite"></div>
-        <div id="zone-mj-scenes" class="cache">
-          <h3>Scènes prévues <small>(visible MJ)</small></h3>
-          <ul id="chapitre-scenes"></ul>
-          <h3>Personnages non joueurs</h3>
-          <ul id="chapitre-pnj"></ul>
-          <h3>Rencontres <small id="taille-groupe"></small></h3>
-          <div id="chapitre-rencontres" class="rencontres"></div>
-          <h3>Moments forts par classe</h3>
-          <ul id="chapitre-moments"></ul>
-          <h3>Récompense</h3>
-          <p id="chapitre-recompense"></p>
-          <details class="adaptation">
-            <summary>Règles d'adaptation 4 à 6 joueurs</summary>
-            <ul id="liste-adaptation"></ul>
-          </details>
-        </div>
-        <div id="zone-mj-evenements" class="cache">
-          <h3>Événements du chapitre <small>(MJ)</small></h3>
-          <ul id="liste-evenements" class="liste-evenements"></ul>
-          <details id="zone-fins" class="zone-fins">
-            <summary>Fins possibles</summary>
-            <p id="fin-suggeree"></p>
+      <section class="colonne panneau" id="panneau-histoire" data-onglet="histoire">
+        <div class="verre carte-histoire">
+          <div class="onglets cache" id="onglets-mj" role="tablist">
+            <button type="button" role="tab" class="onglet actif" data-vue="acte" aria-selected="true">🎭 Acte</button>
+            <button type="button" role="tab" class="onglet" data-vue="recit" aria-selected="false">📜 Récit</button>
+            <button type="button" role="tab" class="onglet" data-vue="notes-mj" aria-selected="false">🗝️ Notes</button>
+            <button type="button" role="tab" class="onglet" data-vue="chronique" aria-selected="false">📖 Chronique</button>
+          </div>
+
+          <div id="fin-revelee" class="fin-revelee cache"></div>
+          <div id="evenement-actif" class="evenement cache" aria-live="polite"></div>
+
+          <!-- Vue MJ : l'acte en cours -->
+          <div id="vue-acte" class="vue cache">
+            <p class="chapitre-numero" id="acte-chapitre"></p>
+            <h2 class="chapitre-titre" id="acte-titre"></h2>
+            <ol class="pastilles-actes" id="pastilles-actes" aria-label="Actes du chapitre"></ol>
+
+            <div class="phrase-mj">
+              <p class="phrase-etiquette">🎙️ À dire aux joueurs</p>
+              <p id="acte-phrase" class="phrase-texte"></p>
+              <div id="acte-adaptations" class="adaptations"></div>
+              <div class="phrase-actions">
+                <button type="button" class="bouton-secondaire" id="bouton-lire-acte">🔊 Lire</button>
+                <button type="button" class="bouton-secondaire" id="bouton-montrer-acte">📜 Montrer aux joueurs</button>
+              </div>
+            </div>
+
+            <h3>Ce qui peut arriver</h3>
+            <ul id="acte-conseils" class="conseils"></ul>
+
+            <div id="zone-mj-evenements">
+              <h3>⚡ Événements à faire jouer</h3>
+              <p class="aide">Un joueur choisit une action (avec un jet de dé) : la réussite ou l'échec change la suite.</p>
+              <ul id="liste-evenements" class="liste-evenements"></ul>
+            </div>
+
+            <form id="form-conclure" class="conclure">
+              <h3>Fin de l'acte : qu'est-ce qui s'est passé ?</h3>
+              <div id="acte-issues" class="issues"></div>
+              <label class="champ-note">
+                <span>Tes notes sur cet acte (facultatif)</span>
+                <textarea id="acte-note" maxlength="2000" placeholder="Ex. : Gromdal a insulté Brennart, Lyra a volé la bourse du chambellan…"></textarea>
+              </label>
+              <p class="aide">Les choix cochés adaptent automatiquement les phrases des actes suivants.</p>
+              <button type="submit" class="bouton-principal grand" id="bouton-conclure">Conclure l'acte ▶</button>
+            </form>
+          </div>
+
+          <!-- Vue MJ : mémoire de la campagne -->
+          <div id="vue-chronique" class="vue cache">
+            <h3>Mémoire de la campagne</h3>
+            <p class="aide">Tout ce que tu as noté à la fin de chaque acte. C'est ce qui adapte l'histoire.</p>
+            <ol id="liste-chronique" class="chronique"></ol>
+            <h3>🏁 Fins possibles</h3>
+            <p id="fin-suggeree" class="aide"></p>
             <ul id="liste-fins" class="liste-evenements"></ul>
-          </details>
-          <details class="zone-fins">
-            <summary>Mémoire de l'histoire (drapeaux)</summary>
-            <ul id="liste-drapeaux"></ul>
-          </details>
+            <details class="adaptation">
+              <summary>Mémoire des événements (drapeaux)</summary>
+              <ul id="liste-drapeaux"></ul>
+            </details>
+          </div>
+
+          <div id="vue-recit" class="vue">
+            <p class="chapitre-numero" id="chapitre-numero"></p>
+            <h2 id="chapitre-titre" class="chapitre-titre"></h2>
+            <div class="parchemin">
+              <p id="chapitre-intro" class="intro"></p>
+              <button type="button" class="bouton-lecture" id="bouton-lire" title="Lire à voix haute">🔊 Lire à voix haute</button>
+            </div>
+            <h3>Objectifs</h3>
+            <ul id="chapitre-objectifs" class="objectifs"></ul>
+          </div>
+
+          <div id="vue-notes-mj" class="vue cache">
+            <h3>Personnages non joueurs</h3>
+            <div id="chapitre-pnj" class="pnj"></div>
+            <h3>Rencontres <small id="taille-groupe"></small></h3>
+            <div id="chapitre-rencontres" class="rencontres"></div>
+            <h3>Moments forts par classe</h3>
+            <ul id="chapitre-moments" class="moments"></ul>
+            <h3>Récompense</h3>
+            <p id="chapitre-recompense" class="recompense"></p>
+            <details class="adaptation">
+              <summary>Règles d'adaptation 4 à 6 joueurs</summary>
+              <ul id="liste-adaptation"></ul>
+            </details>
+          </div>
+
+          <nav id="nav-chapitres" class="nav-chapitres cache">
+            <button id="chapitre-prec" type="button" class="bouton-secondaire">◀ Précédent</button>
+            <span id="chapitre-compteur"></span>
+            <button id="chapitre-suiv" type="button" class="bouton-principal">Chapitre suivant ▶</button>
+          </nav>
         </div>
-        <nav id="nav-chapitres" class="nav-chapitres cache">
-          <button id="chapitre-prec" type="button">◀ Précédent</button>
-          <span id="chapitre-compteur"></span>
-          <button id="chapitre-suiv" type="button">Suivant ▶</button>
-        </nav>
-        <ol id="frise-chapitres" class="frise"></ol>
       </section>
 
-      <!-- Journal, dés, chat -->
-      <section class="colonne carte" id="panneau-journal">
-        <h2>Journal de la partie</h2>
-        <ol id="journal" class="journal" aria-live="polite"></ol>
+      <!-- Journal et dés -->
+      <section class="colonne panneau" id="panneau-journal" data-onglet="table">
+        <div class="verre carte-journal">
+          <div class="entete-journal">
+            <h2>Chroniques de la table</h2>
+            <div class="filtres" role="group" aria-label="Filtrer le journal">
+              <button type="button" class="filtre actif" data-filtre="tout">Tout</button>
+              <button type="button" class="filtre" data-filtre="jet">🎲 Jets</button>
+            </div>
+          </div>
+          <ol id="journal" class="journal" aria-live="polite"></ol>
 
-        <div class="des">
-          <div class="boutons-des" id="boutons-des"></div>
-          <form id="form-des" class="ligne">
-            <input id="champ-des" value="1d20" aria-label="Expression de dés" placeholder="1d20+3">
-            <input id="champ-raison" maxlength="60" placeholder="Raison (ex. : attaque)" aria-label="Raison du jet">
-            <label id="label-secret" class="cache"><input type="checkbox" id="champ-secret"> Secret</label>
-            <button type="submit" class="bouton-principal">🎲 Lancer</button>
-          </form>
-          <p id="erreur-des" class="erreur" role="alert"></p>
+          <div class="plateau-des">
+            <div class="boutons-des" id="boutons-des"></div>
+            <form id="form-des" class="ligne-des">
+              <div class="stepper" aria-label="Nombre de dés">
+                <button type="button" id="moins-des" aria-label="Moins de dés">−</button>
+                <output id="nb-des">1</output>
+                <button type="button" id="plus-des" aria-label="Plus de dés">+</button>
+              </div>
+              <input id="champ-des" value="1d20" aria-label="Expression de dés" placeholder="1d20+3" spellcheck="false">
+              <input id="champ-raison" maxlength="60" placeholder="Raison (attaque, discrétion…)" aria-label="Raison du jet">
+              <label id="label-secret" class="interrupteur cache"><input type="checkbox" id="champ-secret"><span>Secret</span></label>
+              <button type="submit" class="bouton-principal">🎲 Lancer</button>
+            </form>
+            <p id="erreur-des" class="erreur" role="alert"></p>
+          </div>
         </div>
-
-        <form id="form-message" class="ligne">
-          <input id="champ-message" maxlength="500" placeholder="Parler à la table…" aria-label="Message">
-          <button type="submit">Envoyer</button>
-        </form>
       </section>
 
       <!-- Groupe et fiche -->
-      <section class="colonne">
-        <div class="carte">
-          <h2>Le groupe</h2>
+      <section class="colonne panneau" id="panneau-groupe" data-onglet="groupe">
+        <div class="verre">
+          <h2>La compagnie <small id="compte-groupe"></small></h2>
           <ul id="liste-groupe" class="groupe"></ul>
         </div>
-        <div class="carte cache" id="table-sons">
-          <h2>Ambiance et bruitages <small>(MJ)</small></h2>
+        <div class="verre cache" id="table-sons">
+          <h2>Ambiance et bruitages</h2>
           <label class="choix-ambiance">Ambiance pour toute la table
             <select id="choix-ambiance"></select>
           </label>
           <p class="son-info">Bruitages (joués chez tout le monde) :</p>
           <div id="boutons-sons" class="boutons-sons"></div>
         </div>
-        <div class="carte parchemin" id="ma-fiche"></div>
+        <div class="verre fiche" id="ma-fiche"></div>
       </section>
     </div>
+
+    <!-- Petite fenêtre de chat (en bas à gauche) -->
+    <aside id="chat" class="chat verre" aria-label="Discussion">
+      <button type="button" id="chat-entete" class="chat-entete" aria-expanded="true" aria-controls="chat-corps">
+        <span>💬 Discussion</span>
+        <span id="chat-non-lus" class="chat-non-lus cache" aria-label="Messages non lus"></span>
+        <span class="chat-fleche" aria-hidden="true">▾</span>
+      </button>
+      <div id="chat-corps" class="chat-corps">
+        <ol id="chat-messages" class="chat-messages" aria-live="polite"></ol>
+        <form id="form-message" class="ligne-message">
+          <input id="champ-message" maxlength="500" placeholder="Écrire… (/r 2d6 pour lancer)" aria-label="Message" autocomplete="off">
+          <button type="submit" class="bouton-principal" aria-label="Envoyer">➤</button>
+        </form>
+      </div>
+    </aside>
+
+    <!-- Navigation mobile -->
+    <nav class="nav-mobile verre" aria-label="Sections">
+      <button type="button" data-aller="histoire">📜<span>Histoire</span></button>
+      <button type="button" data-aller="table" class="actif">🎲<span>Table</span></button>
+      <button type="button" data-aller="groupe">🛡️<span>Groupe</span></button>
+    </nav>
   </main>
 
-  <!-- Navigation rapide sur téléphone -->
-  <nav class="nav-mobile cache" id="nav-mobile" aria-label="Aller à">
-    <a href="#panneau-histoire">📜 Histoire</a>
-    <a href="#panneau-journal">🎲 Journal</a>
-    <a href="#ma-fiche">🧙 Ma fiche</a>
-  </nav>
+  <!-- Animation du lancer de dés -->
+  <div id="scene-des" class="scene-des cache" aria-hidden="true">
+    <div class="de-anime" id="de-anime"><span id="de-valeur">20</span></div>
+    <p class="de-legende" id="de-legende"></p>
+  </div>
+
+  <!-- Carte de titre de chapitre -->
+  <div id="carte-chapitre" class="carte-chapitre cache" aria-hidden="true">
+    <p id="carte-chapitre-numero"></p>
+    <h2 id="carte-chapitre-titre"></h2>
+  </div>
+
+  <div id="toasts" class="toasts" aria-live="polite"></div>
 
   <script src="/socket.io/socket.io.js"></script>
   <script src="sons.js"></script>
