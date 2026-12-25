@@ -156,11 +156,19 @@ io.on('connection', (socket) => {
     const partie = obtenirPartie(code);
     let joueur = donnees.joueurId && partie.joueurs[donnees.joueurId];
 
+    // Nouvel appareil ou navigateur vidé : on reprend sa place (même nom, même rôle)
+    // si la personne qui l'occupait n'est plus connectée.
+    if (!joueur) {
+      const roleDemande = donnees.role === 'mj' ? 'mj' : 'joueur';
+      joueur = Object.values(partie.joueurs).find((j) =>
+        !j.connecte && j.role === roleDemande && j.nom.toLowerCase() === nom.toLowerCase()) || null;
+    }
+
     if (!joueur) {
       const role = donnees.role === 'mj' ? 'mj' : 'joueur';
       const liste = Object.values(partie.joueurs);
       if (role === 'mj' && liste.some((j) => j.role === 'mj')) {
-        return repondre({ ok: false, erreur: 'Cette partie a déjà un Maître du Jeu.' });
+        return repondre({ ok: false, erreur: 'Cette partie a déjà un Maître du Jeu. Si c\'est toi, reprends ta place en entrant exactement le même nom qu\'avant.' });
       }
       let classe = null;
       if (role === 'joueur') {
@@ -169,8 +177,9 @@ io.on('connection', (socket) => {
         }
         classe = donnees.classe;
         if (!CLASSES[classe]) return repondre({ ok: false, erreur: 'Choisis une classe.' });
-        if (liste.some((j) => j.classe === classe)) {
-          return repondre({ ok: false, erreur: `La classe ${CLASSES[classe].nom} est déjà prise.` });
+        const occupant = liste.find((j) => j.classe === classe);
+        if (occupant) {
+          return repondre({ ok: false, erreur: `La classe ${CLASSES[classe].nom} est déjà prise par ${occupant.nom}. Si c'est toi, entre exactement le même nom qu'avant.` });
         }
       }
       const pvMax = classe ? CLASSES[classe].pv + Math.floor((CLASSES[classe].stats.CON - 10) / 2) : null;

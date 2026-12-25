@@ -206,3 +206,25 @@ fieldset { border: 1px solid var(--bord); border-radius: var(--rayon); padding: 
 .choix-ambiance select { font: inherit; padding: .35rem; border-radius: 6px; background: #fffaf0; color: var(--encre); border: 1px solid var(--bord); }
 .boutons-sons { display: grid; grid-template-columns: repeat(auto-fill, minmax(105px, 1fr)); gap: .3rem; }
 .boutons-sons button { font-family: 'EB Garamond', serif; font-size: .95rem; padding: .3rem; }
+
+/* ---------- Téléphone ---------- */
+.nav-mobile { display: none; }
+@media (max-width: 1000px) {
+  .nav-mobile {
+    display: flex; position: fixed; bottom: 0; left: 0; right: 0; z-index: 20;
+    background: var(--fond-2); border-top: 1px solid var(--bord);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .nav-mobile a {
+    flex: 1; text-align: center; padding: .7rem .2rem; color: var(--texte-clair);
+    text-decoration: none; font-family: 'Cinzel', serif; font-size: .9rem;
+  }
+  .nav-mobile a:focus-visible { outline: 2px solid var(--or); outline-offset: -4px; }
+  #ecran-table { padding-bottom: 3.5rem; }
+  #panneau-histoire, #panneau-journal, #ma-fiche { scroll-margin-top: .5rem; }
+  #panneau-journal { min-height: 0; }
+}
+@media (max-width: 600px) {
+  /* Le panneau son prend toute la largeur au lieu de sortir de l'écran */
+  .panneau-son { position: fixed; left: 16px; right: 16px; top: 4.5rem; width: auto; }
+}

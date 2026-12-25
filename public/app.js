@@ -101,6 +101,7 @@ function rejoindre(donnees) {
     ecrireSession({ joueurId: moi.joueurId, code: moi.code, nom: moi.nom });
     $('ecran-connexion').classList.add('cache');
     $('ecran-table').classList.remove('cache');
+    $('nav-mobile').classList.remove('cache');
     $('journal').replaceChildren();
     rep.etat.journal.forEach(ajouterAuJournal);
     majEtat(rep.etat);
@@ -110,7 +111,11 @@ function rejoindre(donnees) {
 // Reconnexion automatique (coupure réseau, serveur redémarré…)
 socket.on('connect', () => {
   if (moi) socket.emit('rejoindre', { nom: moi.nom, code: moi.code, joueurId: moi.joueurId }, (rep) => {
-    if (rep.ok) majEtat(rep.etat);
+    if (!rep.ok) return;
+    // On recharge le journal : des jets ou messages ont pu arriver pendant la coupure.
+    $('journal').replaceChildren();
+    rep.etat.journal.forEach(ajouterAuJournal);
+    majEtat(rep.etat);
   });
 });
 

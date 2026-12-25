@@ -52,6 +52,18 @@ test('partie complète : MJ + joueurs, classes uniques, dés, chapitres', async 
   const reco = await emettre(j1bis, 'rejoindre', { nom: 'Gromdal', code: 'TEST', joueurId: r1.joueurId });
   assert.equal(reco.joueurId, r1.joueurId);
   assert.ok(!reco.etat.journal.some((x) => x.secret), 'un joueur ne voit pas les jets secrets');
+
+  // Nouvel appareil : on reprend sa place avec le même nom si l'ancienne connexion est fermée
+  j1.close(); j1bis.close(); mj.close();
+  await new Promise((r) => setTimeout(r, 150));
+  const autreAppareil = nouveau();
+  const repris = await emettre(autreAppareil, 'rejoindre', { nom: 'gromdal', code: 'TEST', role: 'joueur', classe: 'voleur' });
+  assert.equal(repris.joueurId, r1.joueurId, 'le joueur retrouve son Guerrier');
+  const mjAutre = nouveau();
+  assert.equal((await emettre(mjAutre, 'rejoindre', { nom: 'Le MJ', code: 'TEST', role: 'mj' })).joueurId, rMj.joueurId, 'le MJ retrouve sa place');
+  // Mais on ne vole pas la place de quelqu'un de connecté
+  const imposteur = nouveau();
+  assert.equal((await emettre(imposteur, 'rejoindre', { nom: 'Bob', code: 'TEST', role: 'joueur', classe: 'guerrier' })).ok, false);
 });
 
 test('événement : déclenché par le MJ, choisi par un joueur, conséquences appliquées', async (t) => {
